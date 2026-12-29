@@ -22,8 +22,8 @@
 <a id="elnino-notice"></a>
 
 > [!IMPORTANT]
-> **Download the [V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1).**
-> Earlier public releases (`V1.0` and `V1.0.1`) have been removed because they were non-functioning. Use **[V1.0.2-pre.1](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)** for the latest fixes, UI redesign, and updated PS5 ELFs.
+> **Current build: [V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1).**
+> Grab the latest Windows, Linux, and PS5 ELF builds from the **[V1.0.2-pre.1 pre-release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)**.
 
 > [!WARNING]
 > **Using [ElNino (`BreadJS/elnino`)](https://github.com/BreadJS/elnino) (FW 14.00–14.42)? Do NOT load a HEN.**
@@ -224,7 +224,7 @@ dotnet test PS5DebugToast.Tests -c Release
 
 ## Downloads (Pre-Release)
 
-> Grab the latest builds from the **[V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)**. Earlier public releases have been removed.
+> Grab the latest builds from the **[V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)**.
 
 | Asset | Platform / Purpose | Size |
 | :--- | :--- | :---: |
