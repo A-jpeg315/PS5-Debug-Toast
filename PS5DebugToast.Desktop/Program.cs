@@ -8,13 +8,45 @@ internal static class Program
     [STAThread]
     public static int Main(string[] args)
     {
-        if (args.Length > 0 && string.Equals(args[0], "--check", StringComparison.OrdinalIgnoreCase))
+        if (args.Length > 0)
         {
-            return CoreSelfCheck.Run(Console.WriteLine);
+            string cmd = args[0].ToLowerInvariant();
+            if (cmd is "--help" or "-h")
+            {
+                Console.WriteLine("""
+                    PS5 Debug Toast Desktop V1.0 — Cross-Platform Avalonia GUI
+
+                    Usage:
+                      ps5debugtoast-desktop              Launch GUI
+                      ps5debugtoast-desktop --check      Verify core guards, sidecar ELFs & catalogs
+                      ps5debugtoast-desktop --smoke-ui   Open window, cycle all 4 tabs & exit (CI/sandbox check)
+                      ps5debugtoast-desktop --version    Print version
+                      ps5debugtoast-desktop --help       Show this help
+                    """);
+                return 0;
+            }
+            if (cmd is "--version" or "-v")
+            {
+                Console.WriteLine("ps5debugtoast-desktop 1.0.0 (ps5_toastd 1.0.0)");
+                return 0;
+            }
+            if (cmd == "--check")
+            {
+                return CoreSelfCheck.Run(Console.WriteLine);
+            }
         }
 
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-        return 0;
+        string[] filtered = args
+            .Where(a => !string.Equals(a, "--smoke-ui", StringComparison.OrdinalIgnoreCase))
+            .ToArray();
+        if (filtered.Length != args.Length)
+        {
+            App.SmokeUiMode = true;
+            App.SmokeUiExitCode = 1;
+        }
+
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(filtered);
+        return App.SmokeUiMode ? App.SmokeUiExitCode : 0;
     }
 
     public static AppBuilder BuildAvaloniaApp()

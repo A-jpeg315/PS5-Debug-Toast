@@ -88,4 +88,45 @@ public sealed class ElfAndPayloadTests
             expected,
             OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
     }
+
+    [Fact]
+    public void PayloadLocator_RespectsPayloadDirEnvOverride()
+    {
+        string? prev = Environment.GetEnvironmentVariable("PS5DEBUGTOAST_PAYLOAD_DIR");
+        string fakeDir = Path.Combine(Path.GetTempPath(), "ps5dt_env_override_test");
+        try
+        {
+            Environment.SetEnvironmentVariable("PS5DEBUGTOAST_PAYLOAD_DIR", fakeDir);
+            string[] dirs = PayloadLocator.GetSearchDirectories().ToArray();
+            Assert.NotEmpty(dirs);
+            Assert.Equal(fakeDir, dirs[0]);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("PS5DEBUGTOAST_PAYLOAD_DIR", prev);
+        }
+    }
+
+    [Fact]
+    public void PayloadLocator_SearchesXdgDataHomeOnUnix()
+    {
+        if (OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        string? prev = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+        string fakeXdg = Path.Combine(Path.GetTempPath(), "ps5dt_xdg_data_test");
+        try
+        {
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", fakeXdg);
+            string expected = Path.Combine(fakeXdg, "ps5debugtoast", "payloads");
+            string[] dirs = PayloadLocator.GetSearchDirectories().ToArray();
+            Assert.Contains(expected, dirs);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("XDG_DATA_HOME", prev);
+        }
+    }
 }

@@ -45,9 +45,19 @@ public static class PayloadLocator
         // sit next to a single root payloads\ folder
         yield return Path.GetFullPath(Path.Combine(baseDir, "..", "payloads"));
 
-        // Linux FHS / user-local install layout
+        // Linux FHS / XDG / user-local install layout
         if (!OperatingSystem.IsWindows())
         {
+            string? xdgData = Environment.GetEnvironmentVariable("XDG_DATA_HOME");
+            if (!string.IsNullOrWhiteSpace(xdgData))
+            {
+                yield return Path.Combine(xdgData.Trim(), "ps5debugtoast", "payloads");
+            }
+            string home = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if (!string.IsNullOrWhiteSpace(home))
+            {
+                yield return Path.Combine(home, ".local", "share", "ps5debugtoast", "payloads");
+            }
             yield return Path.GetFullPath(Path.Combine(baseDir, "..", "share", "ps5debugtoast", "payloads"));
             yield return "/usr/local/share/ps5debugtoast/payloads";
             yield return "/usr/share/ps5debugtoast/payloads";

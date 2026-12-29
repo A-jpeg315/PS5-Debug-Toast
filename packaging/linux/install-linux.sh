@@ -39,9 +39,24 @@ install -m 0755 "${SCRIPT_DIR}/bin/ps5debugtoast-desktop" "${BIN_DIR}/ps5debugto
 install -m 0644 "${SCRIPT_DIR}/payloads/"* "${PAYLOAD_DIR}/"
 install -m 0644 "${SCRIPT_DIR}/share/icons/hicolor/scalable/apps/ps5debugtoast.svg" "${ICON_SVG_DIR}/ps5debugtoast.svg"
 
-# Substitute absolute Exec path so launching works even if ~/.local/bin isn't in DE/SteamOS PATH
-sed "s|^Exec=.*|Exec=${BIN_DIR}/ps5debugtoast-desktop|" \
-    "${SCRIPT_DIR}/share/applications/ps5debugtoast.desktop" > "${APP_DIR}/ps5debugtoast.desktop"
+# Rewrite Exec= safely without sed delimiter/replacement hazards (handles &, |, \, spaces)
+EXEC_BIN="${BIN_DIR}/ps5debugtoast-desktop"
+if [[ "$EXEC_BIN" =~ [[:space:]] ]]; then
+    ESCAPED_BIN="${EXEC_BIN//\\/\\\\}"
+    ESCAPED_BIN="${ESCAPED_BIN//\"/\\\"}"
+    EXEC_LINE="Exec=\"${ESCAPED_BIN}\""
+else
+    EXEC_LINE="Exec=${EXEC_BIN}"
+fi
+
+{
+    while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+            Exec=*) printf '%s\n' "$EXEC_LINE" ;;
+            *)      printf '%s\n' "$line" ;;
+        esac
+    done < "${SCRIPT_DIR}/share/applications/ps5debugtoast.desktop"
+} > "${APP_DIR}/ps5debugtoast.desktop"
 chmod 0644 "${APP_DIR}/ps5debugtoast.desktop"
 
 if command -v update-desktop-database >/dev/null 2>&1; then
