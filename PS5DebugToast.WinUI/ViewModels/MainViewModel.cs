@@ -130,7 +130,7 @@ public sealed partial class MainViewModel : ObservableObject
         TransportMode = settings.TransportMode;
         FooterTransportBadge = ToastRouter.ModeDisplayName(TransportMode);
         PayloadFileInfo? daemonElf = PayloadLocator.TryLoadDaemonElf();
-        Log($"PS5 Debug Toast V1.0 initialized · Sidecar ps5_toastd.elf ({daemonElf?.SizeFormatted ?? "missing"})");
+        Log($"PS5 Debug Toast V1.0.1 initialized · Sidecar ps5_toastd.elf ({daemonElf?.SizeFormatted ?? "missing"})");
     }
 
     partial void OnSelectedHostChanged(string value)
@@ -393,10 +393,18 @@ public sealed partial class MainViewModel : ObservableObject
             IconUri = iconUri ?? string.Empty,
             Detail = res.Ok ? (string.IsNullOrEmpty(res.IconWarning) ? "Delivered" : res.IconWarning) : res.Err,
             IsInteractive = isInteractive,
+            InteractiveIconType = isInteractive ? interactiveIconType : string.Empty,
             IsNativeTrophy = isNativeTrophy,
             TrophyGrade = isNativeTrophy ? SecurityGuard.NormalizeTrophyGrade(trophyGrade) : string.Empty,
             IsNativeTemplate = isNativeTemplate,
             NativeTemplate = isNativeTemplate ? SecurityGuard.NormalizeNativeTemplate(nativeTemplate) : string.Empty,
+            NativeIcon = isNativeTemplate ? SecurityGuard.SanitizeText(nativeIcon, 64) : string.Empty,
+            IndicatorValue = Math.Clamp(indicatorValue, 0, 100),
+            DeviceType = isNativeTemplate ? deviceType : string.Empty,
+            BatteryState = isNativeTemplate ? batteryState : string.Empty,
+            ChannelType = SecurityGuard.NormalizeChannelType(channelType),
+            SoundEffect = SecurityGuard.NormalizeSoundEffect(soundEffect),
+            ExtraMessage = isNativeTemplate ? SecurityGuard.SanitizeText(extraMessage, SecurityGuard.MaxSubtitleLength) : string.Empty,
             ActionName = actionName ?? string.Empty,
             ActionUrl = actionUrl ?? string.Empty
         };

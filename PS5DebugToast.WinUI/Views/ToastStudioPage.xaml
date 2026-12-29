@@ -19,106 +19,146 @@
             <!-- Left Column: Signature PS5 TV Notification Stage + History -->
             <StackPanel Grid.Row="1" Grid.Column="0" Spacing="16">
 
-                <!-- Signature Move: 16:9 PS5 TV Notification Stage -->
+                <!-- Signature Move: Authentic 16:9 PS5 TV Notification Stage -->
                 <Border Background="{ThemeResource TvStageBackdropBrush}"
                         BorderBrush="{ThemeResource DeskStrokeStrongBrush}"
                         BorderThickness="1"
-                        CornerRadius="10"
-                        MinHeight="248"
-                        Padding="18">
-                    <Grid RowDefinitions="Auto,*,Auto" RowSpacing="14">
-
-                        <!-- Row 0: Honest Transport Fidelity Pill -->
-                        <Border Grid.Row="0"
-                                HorizontalAlignment="Left"
-                                Padding="9,4"
-                                CornerRadius="4"
-                                Background="#55000000"
-                                BorderBrush="#33FFFFFF"
-                                BorderThickness="1">
-                            <TextBlock Text="{x:Bind ViewModel.PreviewFidelityText, Mode=OneWay}"
-                                       Style="{StaticResource CaptionTextBlockStyle}"
-                                       FontWeight="SemiBold"
-                                       Foreground="{x:Bind GetFidelityBrush(ViewModel.IsPreviewFallbackWarning), Mode=OneWay}"
-                                       AutomationProperties.AutomationId="PreviewFidelityText" />
-                        </Border>
-
-                        <!-- Row 1: Top-right PS5 Notification Pill Preview (full width available) -->
-                        <Border Grid.Row="1"
-                                HorizontalAlignment="Right"
-                                VerticalAlignment="Top"
-                                MaxWidth="360"
-                                MinWidth="260"
-                                Background="{ThemeResource TvToastOverlayBrush}"
-                                BorderBrush="{ThemeResource TvToastBorderBrush}"
+                        CornerRadius="12"
+                        MinHeight="264"
+                        Padding="0">
+                    <Grid>
+                        <!-- Subtle 90% broadcast TV safe-margin outline -->
+                        <Border Margin="14"
+                                CornerRadius="6"
+                                BorderBrush="#14FFFFFF"
                                 BorderThickness="1"
-                                CornerRadius="8"
-                                Padding="13,11">
-                            <StackPanel Spacing="9">
-                                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
-                                    <Border Width="40" Height="40"
-                                            CornerRadius="8"
-                                            Background="{x:Bind ViewModel.PreviewIconBgBrush, Mode=OneWay}"
-                                            Visibility="{x:Bind ViewModel.ShowPreviewIcon, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                                            VerticalAlignment="Center">
-                                        <FontIcon Glyph="{x:Bind ViewModel.PreviewIconGlyph, Mode=OneWay}"
-                                                  FontSize="19"
-                                                  Foreground="{x:Bind ViewModel.PreviewIconBrush, Mode=OneWay}" />
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{x:Bind ViewModel.PreviewTitle, Mode=OneWay}"
-                                                   Foreground="White"
-                                                   FontSize="13.5"
-                                                   FontWeight="SemiBold"
-                                                   TextWrapping="Wrap"
-                                                   MaxLines="2"
-                                                   AutomationProperties.AutomationId="PreviewTitleText" />
-                                        <TextBlock Text="{x:Bind ViewModel.PreviewSubtitle, Mode=OneWay}"
-                                                   Foreground="#CBD5E1"
-                                                   FontSize="12"
-                                                   TextWrapping="Wrap"
-                                                   MaxLines="3"
-                                                   Visibility="{x:Bind ViewModel.PreviewSubtitle, Mode=OneWay, Converter={StaticResource StringToVis}}"
-                                                   AutomationProperties.AutomationId="PreviewSubtitleText" />
-                                        <Border HorizontalAlignment="Left"
-                                                Margin="0,3,0,0"
-                                                Padding="6,1"
-                                                CornerRadius="3"
-                                                Background="#26FFFFFF"
-                                                Visibility="{x:Bind ViewModel.HasTrophyTier, Mode=OneWay, Converter={StaticResource BoolToVis}}">
-                                            <TextBlock Text="{x:Bind ViewModel.TrophyTierLabel, Mode=OneWay}"
-                                                       FontSize="10"
-                                                       FontWeight="Bold"
-                                                       Foreground="{x:Bind ViewModel.TrophyTierBrush, Mode=OneWay}" />
+                                IsHitTestVisible="False" />
+
+                        <Grid Margin="20,16" RowDefinitions="Auto,*,Auto" RowSpacing="12">
+                            <!-- Row 0: Honest Transport Fidelity Pill -->
+                            <Border Grid.Row="0"
+                                    HorizontalAlignment="Left"
+                                    Padding="8,4"
+                                    CornerRadius="5"
+                                    Background="#A6080D16"
+                                    BorderBrush="#2EFFFFFF"
+                                    BorderThickness="1">
+                                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                                    <Ellipse Width="6" Height="6"
+                                             Fill="{x:Bind GetFidelityBrush(ViewModel.IsPreviewFallbackWarning), Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.PreviewFidelityText, Mode=OneWay}"
+                                               Style="{StaticResource MonoCaptionTextStyle}"
+                                               FontSize="11"
+                                               FontWeight="SemiBold"
+                                               Foreground="{x:Bind GetFidelityBrush(ViewModel.IsPreviewFallbackWarning), Mode=OneWay}"
+                                               AutomationProperties.AutomationId="PreviewFidelityText" />
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Row 1: Top-right PS5 Notification Pill Preview -->
+                            <Border Grid.Row="1"
+                                    HorizontalAlignment="Right"
+                                    VerticalAlignment="Top"
+                                    Margin="0,12,0,0"
+                                    MaxWidth="360"
+                                    MinWidth="268"
+                                    Background="{ThemeResource TvToastOverlayBrush}"
+                                    BorderBrush="{ThemeResource TvToastBorderBrush}"
+                                    BorderThickness="1"
+                                    CornerRadius="10"
+                                    Padding="14,12">
+                                <StackPanel Spacing="10">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Border Width="42" Height="42"
+                                                CornerRadius="10"
+                                                Background="{x:Bind ViewModel.PreviewIconBgBrush, Mode=OneWay}"
+                                                BorderBrush="#33FFFFFF"
+                                                BorderThickness="1"
+                                                Visibility="{x:Bind ViewModel.ShowPreviewIcon, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                                                VerticalAlignment="Center">
+                                            <FontIcon Glyph="{x:Bind ViewModel.PreviewIconGlyph, Mode=OneWay}"
+                                                      FontSize="19"
+                                                      Foreground="{x:Bind ViewModel.PreviewIconBrush, Mode=OneWay}" />
                                         </Border>
-                                    </StackPanel>
-                                </Grid>
+                                        <StackPanel Grid.Column="1" Spacing="3" VerticalAlignment="Center">
+                                            <TextBlock Text="{x:Bind ViewModel.PreviewTitle, Mode=OneWay}"
+                                                       Foreground="White"
+                                                       FontSize="13.5"
+                                                       FontWeight="SemiBold"
+                                                       TextWrapping="Wrap"
+                                                       MaxLines="2"
+                                                       AutomationProperties.AutomationId="PreviewTitleText" />
+                                            <TextBlock Text="{x:Bind ViewModel.PreviewSubtitle, Mode=OneWay}"
+                                                       Foreground="#CBD5E1"
+                                                       FontSize="12"
+                                                       TextWrapping="Wrap"
+                                                       MaxLines="3"
+                                                       Visibility="{x:Bind ViewModel.PreviewSubtitle, Mode=OneWay, Converter={StaticResource StringToVis}}"
+                                                       AutomationProperties.AutomationId="PreviewSubtitleText" />
+                                            <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,3,0,0">
+                                                <Border Padding="6,2"
+                                                        CornerRadius="3"
+                                                        Background="{x:Bind ViewModel.TrophyTierBgBrush, Mode=OneWay}"
+                                                        BorderBrush="{x:Bind ViewModel.TrophyTierBrush, Mode=OneWay}"
+                                                        BorderThickness="1"
+                                                        Visibility="{x:Bind ViewModel.HasTrophyTier, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                                                    <StackPanel Orientation="Horizontal" Spacing="4">
+                                                        <FontIcon Glyph="&#xE734;" FontSize="9" Foreground="{x:Bind ViewModel.TrophyTierBrush, Mode=OneWay}" />
+                                                        <TextBlock Text="{x:Bind ViewModel.TrophyTierLabel, Mode=OneWay}"
+                                                                   FontSize="10"
+                                                                   FontWeight="Bold"
+                                                                   Foreground="{x:Bind ViewModel.TrophyTierBrush, Mode=OneWay}" />
+                                                    </StackPanel>
+                                                </Border>
+                                                <Border Padding="6,2"
+                                                        CornerRadius="3"
+                                                        Background="#1FFFFFFF">
+                                                    <TextBlock Text="{x:Bind ViewModel.PreviewMetaChip, Mode=OneWay}"
+                                                               Style="{StaticResource MonoCaptionTextStyle}"
+                                                               FontSize="10"
+                                                               Foreground="#B6C2D4" />
+                                                </Border>
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </Grid>
 
-                                <!-- Interactive Action Button Preview -->
-                                <Border Visibility="{x:Bind ViewModel.IsInteractiveMode, Mode=OneWay, Converter={StaticResource BoolToVis}}"
-                                        Background="#330070D1"
-                                        BorderBrush="#882E8BFF"
-                                        BorderThickness="1"
-                                        CornerRadius="4"
-                                        Padding="10,6"
-                                        AutomationProperties.AutomationId="PreviewInteractiveChip">
-                                    <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
-                                        <FontIcon Glyph="&#xE8A7;" FontSize="11.5" Foreground="#93C5FD" />
-                                        <TextBlock Text="{x:Bind ViewModel.PreviewActionLabel, Mode=OneWay}"
-                                                   FontSize="12"
-                                                   FontWeight="SemiBold"
-                                                   Foreground="White" />
-                                    </StackPanel>
+                                    <!-- Interactive Action Button Preview -->
+                                    <Border Visibility="{x:Bind ViewModel.IsInteractiveMode, Mode=OneWay, Converter={StaticResource BoolToVis}}"
+                                            Background="#330070D1"
+                                            BorderBrush="#992E8BFF"
+                                            BorderThickness="1"
+                                            CornerRadius="5"
+                                            Padding="10,6"
+                                            AutomationProperties.AutomationId="PreviewInteractiveChip">
+                                        <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                            <FontIcon Glyph="&#xE8A7;" FontSize="11.5" Foreground="#93C5FD" />
+                                            <TextBlock Text="{x:Bind ViewModel.PreviewActionLabel, Mode=OneWay}"
+                                                       FontSize="12"
+                                                       FontWeight="SemiBold"
+                                                       Foreground="White" />
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Border>
+
+                            <!-- Bottom Bar inside Stage -->
+                            <Grid Grid.Row="2" ColumnDefinitions="*,Auto">
+                                <TextBlock Text="16:9 PS5 TV Safe-Area Preview"
+                                           Style="{StaticResource CaptionTextBlockStyle}"
+                                           FontSize="10.5"
+                                           Foreground="#6B7D94"
+                                           VerticalAlignment="Center" />
+                                <Border Grid.Column="1"
+                                        Padding="6,2"
+                                        CornerRadius="3"
+                                        Background="#1FFFFFFF">
+                                    <TextBlock Text="{x:Bind ViewModel.PreviewModeBadge, Mode=OneWay}"
+                                               Style="{StaticResource MonoCaptionTextStyle}"
+                                               FontSize="10"
+                                               Foreground="#7C92B0" />
                                 </Border>
-                            </StackPanel>
-                        </Border>
-
-                        <!-- Subtle Bottom Horizon Caption -->
-                        <TextBlock Grid.Row="2"
-                                   Text="16:9 PS5 overlay preview"
-                                   Style="{StaticResource CaptionTextBlockStyle}"
-                                   Foreground="#94A3B8"
-                                   HorizontalAlignment="Left" />
+                            </Grid>
+                        </Grid>
                     </Grid>
                 </Border>
 

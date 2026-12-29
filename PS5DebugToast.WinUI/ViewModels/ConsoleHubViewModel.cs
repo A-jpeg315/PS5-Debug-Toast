@@ -42,6 +42,48 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     [ObservableProperty]
     public partial string HealthSummaryText { get; set; } = "Run Re-Probe to inspect console services.";
 
+    [ObservableProperty]
+    public partial bool HasDaemonTelemetry { get; set; }
+
+    [ObservableProperty]
+    public partial string DaemonFirmwareText { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string DaemonPidText { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string DaemonRestModeText { get; set; } = "—";
+
+    [ObservableProperty]
+    public partial string DaemonResumesText { get; set; } = "0";
+
+    [ObservableProperty]
+    public partial string DaemonKstuffText { get; set; } = "Off";
+
+    [ObservableProperty]
+    public partial Microsoft.UI.Xaml.Media.Brush DaemonKstuffBrush { get; set; } = Converters.ColorHexHelper.BrushFromHex("#708096");
+
+    [ObservableProperty]
+    public partial string DaemonKstuffGateText { get; set; } = "N/A";
+
+    [ObservableProperty]
+    public partial Microsoft.UI.Xaml.Media.Brush DaemonKstuffGateBrush { get; set; } = Converters.ColorHexHelper.BrushFromHex("#708096");
+
+    [ObservableProperty]
+    public partial string DaemonShadowMountText { get; set; } = "Off";
+
+    [ObservableProperty]
+    public partial Microsoft.UI.Xaml.Media.Brush DaemonShadowMountBrush { get; set; } = Converters.ColorHexHelper.BrushFromHex("#708096");
+
+    [ObservableProperty]
+    public partial string DaemonCompanionsText { get; set; } = "None detected";
+
+    [ObservableProperty]
+    public partial bool HasDaemonConflicts { get; set; }
+
+    [ObservableProperty]
+    public partial string DaemonConflictsText { get; set; } = string.Empty;
+
     public ConsoleHubViewModel(MainViewModel main)
     {
         _main = main;
@@ -64,19 +106,48 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
         {
             DaemonBadgeText = $"Live v{report.DaemonVersion}";
             DaemonDetailText = report.DaemonInteractive
-                ? $"Running on :{ _main.TcpNotifyPort } with full Orbis icons + InteractiveToastTemplateB support."
-                : $"Running on :{ _main.TcpNotifyPort } with native Orbis icons.";
+                ? $"Running on :{_main.TcpNotifyPort} with full Orbis icons + InteractiveToastTemplateB support."
+                : $"Running on :{_main.TcpNotifyPort} with native Orbis icons.";
+            ApplyTelemetry(
+                report.DaemonFwVersion, report.DaemonPid, report.DaemonRestMode,
+                report.DaemonResumes, report.DaemonKstuffLoaded, report.DaemonKstuffResumeGate,
+                report.DaemonShadowMountLoaded, report.DaemonCompanions, report.DaemonConflicts);
         }
         else if (report.Elf9021Open || report.Elf9020Open)
         {
+            HasDaemonTelemetry = false;
+            HasDaemonConflicts = false;
             DaemonBadgeText = "Ready to Deploy";
             DaemonDetailText = $"elfldr is reachable on {_main.SelectedHost}. Click Deploy to start ps5_toastd.elf.";
         }
         else
         {
+            HasDaemonTelemetry = false;
+            HasDaemonConflicts = false;
             DaemonBadgeText = "Offline";
             DaemonDetailText = "Power on PS5 with elfldr (:9021/:9020) active, then deploy or export ps5_toastd.elf.";
         }
+    }
+
+    private void ApplyTelemetry(
+        string fw, int pid, string restMode, int resumes,
+        bool kstuff, bool kstuffGate, bool shadowMount,
+        List<string> companions, List<string> conflicts)
+    {
+        HasDaemonTelemetry = true;
+        DaemonFirmwareText = string.IsNullOrWhiteSpace(fw) ? "unknown" : fw;
+        DaemonPidText = pid > 0 ? pid.ToString(System.Globalization.CultureInfo.InvariantCulture) : "—";
+        DaemonRestModeText = string.IsNullOrWhiteSpace(restMode) ? "unknown" : restMode;
+        DaemonResumesText = resumes.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        DaemonKstuffText = kstuff ? "Active" : "Off";
+        DaemonKstuffBrush = Converters.ColorHexHelper.BrushFromHex(kstuff ? "#22C55E" : "#708096");
+        DaemonKstuffGateText = kstuffGate ? "Present" : (kstuff ? "Legacy" : "N/A");
+        DaemonKstuffGateBrush = Converters.ColorHexHelper.BrushFromHex(kstuffGate ? "#22C55E" : (kstuff ? "#F59E0B" : "#708096"));
+        DaemonShadowMountText = shadowMount ? "Active" : "Off";
+        DaemonShadowMountBrush = Converters.ColorHexHelper.BrushFromHex(shadowMount ? "#22C55E" : "#708096");
+        DaemonCompanionsText = companions.Count > 0 ? string.Join(", ", companions) : "None detected";
+        HasDaemonConflicts = conflicts.Count > 0;
+        DaemonConflictsText = conflicts.Count > 0 ? string.Join(", ", conflicts) : string.Empty;
     }
 
     [RelayCommand]
@@ -160,9 +231,13 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
                 if (ping.Online)
                 {
                     DaemonBadgeText = $"Live v{ping.Version}";
+                    ApplyTelemetry(
+                        ping.FwVersion, ping.Pid, ping.RestMode, ping.Resumes,
+                        ping.KstuffLoaded, ping.KstuffResumeGate, ping.ShadowMountLoaded,
+                        ping.Companions, ping.Conflicts);
                     _main.ShowBanner("Daemon online",
-                        $"ps5_toastd v{ping.Version} responded in {ping.LatencyMs} ms (interactive={ping.SupportsInteractive}).",
-                        InfoBarSeverity.Success);
+                        $"ps5_toastd v{ping.Version} responded in {ping.LatencyMs} ms (FW {DaemonFirmwareText}, interactive={ping.SupportsInteractive}).",
+                        ping.Conflicts.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
                 }
                 else
                 {
@@ -248,7 +323,7 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     {
         await _main.DispatchToastAsync(
             "You have earned a trophy!",
-            $"PS5 Debug Toast V1.0 · Native cxml:// test ({_main.SelectedHost})",
+            $"PS5 Debug Toast V1.0.1 · Native cxml:// test ({_main.SelectedHost})",
             "trophy",
             PresetCatalog.UriTrophy);
     }
@@ -258,7 +333,7 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     {
         await _main.DispatchToastAsync(
             "Touch Grass",
-            "PS5 Debug Toast V1.0",
+            "PS5 Debug Toast V1.0.1",
             "trophy",
             PresetCatalog.UriTrophy,
             isNativeTrophy: true,
@@ -288,8 +363,15 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
             _main.ShowBanner("Payload missing", "Sidecar payloads/ps5_toastd.elf not found.", InfoBarSeverity.Error);
             return;
         }
-        File.WriteAllBytes(path, ElfInfo.Bytes);
-        _main.ShowBanner("Exported ps5_toastd.elf", $"Saved {ElfInfo.SizeFormatted} to {Path.GetFileName(path)}.", InfoBarSeverity.Success);
+        try
+        {
+            File.WriteAllBytes(path, ElfInfo.Bytes);
+            _main.ShowBanner("Exported ps5_toastd.elf", $"Saved {ElfInfo.SizeFormatted} to {Path.GetFileName(path)}.", InfoBarSeverity.Success);
+        }
+        catch (Exception ex)
+        {
+            _main.ShowBanner("Export failed", ex.Message, InfoBarSeverity.Error);
+        }
     }
 
     public void ExportCSource(string path)
@@ -300,13 +382,27 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
             _main.ShowBanner("Source missing", "Sidecar payloads/ps5_toastd.c not found.", InfoBarSeverity.Warning);
             return;
         }
-        File.WriteAllText(path, src);
-        _main.ShowBanner("Exported ps5_toastd.c", $"Saved source to {Path.GetFileName(path)}.", InfoBarSeverity.Success);
+        try
+        {
+            File.WriteAllText(path, src);
+            _main.ShowBanner("Exported ps5_toastd.c", $"Saved source to {Path.GetFileName(path)}.", InfoBarSeverity.Success);
+        }
+        catch (Exception ex)
+        {
+            _main.ShowBanner("Export failed", ex.Message, InfoBarSeverity.Error);
+        }
     }
 
     public void ExportJsListener(string path)
     {
-        File.WriteAllText(path, CompanionPayloads.BuildCustomPsNotifyPlusJs(_main.TcpNotifyPort));
-        _main.ShowBanner("Exported customPSNotify_plus.js", $"Saved listener for TCP :{_main.TcpNotifyPort}.", InfoBarSeverity.Success);
+        try
+        {
+            File.WriteAllText(path, CompanionPayloads.BuildCustomPsNotifyPlusJs(_main.TcpNotifyPort));
+            _main.ShowBanner("Exported customPSNotify_plus.js", $"Saved listener for TCP :{_main.TcpNotifyPort}.", InfoBarSeverity.Success);
+        }
+        catch (Exception ex)
+        {
+            _main.ShowBanner("Export failed", ex.Message, InfoBarSeverity.Error);
+        }
     }
 }

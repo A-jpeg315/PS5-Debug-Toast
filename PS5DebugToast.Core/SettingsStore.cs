@@ -47,10 +47,18 @@ public sealed class SendHistoryEntry
     public string IconUri { get; set; } = string.Empty;
     public string Detail { get; set; } = string.Empty;
     public bool IsInteractive { get; set; }
+    public string InteractiveIconType { get; set; } = string.Empty;
     public bool IsNativeTrophy { get; set; }
     public string TrophyGrade { get; set; } = string.Empty;
     public bool IsNativeTemplate { get; set; }
     public string NativeTemplate { get; set; } = string.Empty;
+    public string NativeIcon { get; set; } = string.Empty;
+    public int IndicatorValue { get; set; } = 75;
+    public string DeviceType { get; set; } = string.Empty;
+    public string BatteryState { get; set; } = string.Empty;
+    public string ChannelType { get; set; } = string.Empty;
+    public string SoundEffect { get; set; } = string.Empty;
+    public string ExtraMessage { get; set; } = string.Empty;
     public string ActionName { get; set; } = string.Empty;
     public string ActionUrl { get; set; } = string.Empty;
 }
@@ -396,10 +404,20 @@ public static class SettingsStore
                     IconUri = cleanIcon,
                     Detail = SecurityGuard.SanitizeText(h.Detail, 200),
                     IsInteractive = h.IsInteractive,
+                    InteractiveIconType = h.IsInteractive
+                        ? (string.Equals(h.InteractiveIconType, "Url", StringComparison.OrdinalIgnoreCase) ? "Url" : "Predefined")
+                        : string.Empty,
                     IsNativeTrophy = h.IsNativeTrophy,
                     TrophyGrade = h.IsNativeTrophy ? SecurityGuard.NormalizeTrophyGrade(h.TrophyGrade) : string.Empty,
                     IsNativeTemplate = h.IsNativeTemplate,
                     NativeTemplate = h.IsNativeTemplate ? SecurityGuard.NormalizeNativeTemplate(h.NativeTemplate) : string.Empty,
+                    NativeIcon = h.IsNativeTemplate ? SecurityGuard.SanitizeText(h.NativeIcon, 64) : string.Empty,
+                    IndicatorValue = Math.Clamp(h.IndicatorValue, 0, 100),
+                    DeviceType = h.IsNativeTemplate ? (string.Equals(h.DeviceType, "psmove", StringComparison.OrdinalIgnoreCase) ? "psmove" : "game") : string.Empty,
+                    BatteryState = h.IsNativeTemplate && (h.BatteryState is "low" or "empty") ? h.BatteryState : string.Empty,
+                    ChannelType = string.IsNullOrWhiteSpace(h.ChannelType) ? string.Empty : SecurityGuard.NormalizeChannelType(h.ChannelType),
+                    SoundEffect = string.IsNullOrWhiteSpace(h.SoundEffect) ? string.Empty : SecurityGuard.NormalizeSoundEffect(h.SoundEffect),
+                    ExtraMessage = h.IsNativeTemplate ? SecurityGuard.SanitizeText(h.ExtraMessage, SecurityGuard.MaxSubtitleLength) : string.Empty,
                     ActionName = SecurityGuard.SanitizeText(h.ActionName, SecurityGuard.MaxActionNameLength),
                     ActionUrl = cleanAction
                 });

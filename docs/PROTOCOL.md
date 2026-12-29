@@ -11,7 +11,22 @@ Request:
 ```
 Response:
 ```json
-{"ok":true,"daemon":"ps5_toastd","version":"1.0.0","port":6969,"capabilities":["orbis_icon","interactive_toast","shutdown"]}
+{
+  "ok": true,
+  "daemon": "ps5_toastd",
+  "version": "1.0.1",
+  "port": 6969,
+  "fw": "13.60",
+  "pid": 1842,
+  "restMode": "event_flag+sigcont",
+  "resumes": 0,
+  "kstuff": true,
+  "kstuffResumeGate": true,
+  "shadowmount": false,
+  "companions": ["kstuff"],
+  "conflicts": [],
+  "capabilities": ["orbis_icon", "interactive_toast", "native_trophy", "native_templates", "shutdown"]
+}
 ```
 
 ### `toast` (default) — `OrbisNotificationRequest` (`0xC30` bytes)
@@ -25,7 +40,7 @@ Response:
 ```
 
 ### `interactive` — `InteractiveToastTemplateB` / `ToastTemplateB`
-When `actionUrl` is valid, emits `InteractiveToastTemplateB` with a deep-link action button. Without `actionUrl`, emits `ToastTemplateB`. Both include real UTC ISO-8601 `createdDateTime`, `updatedDateTime`, `expirationDateTime` (+30 s TTL), `platformViews.previewDisabled`, and a unique 9-digit numeric `localNotificationId`.
+When `actionUrl` is valid, emits `InteractiveToastTemplateB` with a deep-link action button. Without `actionUrl`, emits `ToastTemplateB`. Both include real UTC ISO-8601 `createdDateTime`, `platformViews.previewDisabled`, and a unique 9-digit numeric `localNotificationId`. (`updatedDateTime` and `expirationDateTime` are intentionally omitted so ShellUI's overlay renders reliably.) Optional `"userId"` overrides the default `0xFE` system user ID.
 
 Request:
 ```json
@@ -38,12 +53,51 @@ Request:
   "actionName": "Open Debug Settings",
   "actionUrl": "pssettings:play?function=debug_settings",
   "channelType": "Downloads",
+  "userId": 254,
   "isLogged": true
 }
 ```
 Response:
 ```json
 {"ok":true,"mode":"interactive","id":"482910384","ret":0}
+```
+
+### `trophy` — `InteractiveToastTrophy`
+Renders the native PS5 trophy pop-up (`bronze`, `silver`, `gold`, or `platinum`) with bundled 128×128 grade PNGs staged lazily to `/user/data/ps5toast` and optional `"progress"` (0–100), `"iconUrl"`, and `"userId"` (default `0xFE`).
+
+Request:
+```json
+{
+  "cmd": "trophy",
+  "message": "Touch Grass",
+  "subMessage": "PS5 Debug Toast",
+  "grade": "platinum",
+  "progress": 100,
+  "isLogged": true
+}
+```
+Response:
+```json
+{"ok":true,"mode":"native_trophy","grade":"platinum","iconDir":"/user/data/ps5toast","id":"482910385","ret":0}
+```
+
+### `native` — Overlay-Safe Native PS5 Scenarios
+Renders `ToastTemplateA` / `ToastTemplateB` styled for PS5 system scenarios (`message`, `friend_request`, `friend_online`, `party`, `volume`, `mix`, `device`, `icon_only`, `custom_a`, `custom_b`) with optional `"extraMessage"`, `"icon"`, `"channelType"`, `"soundEffect"`, `"value"`, `"device"`, `"battery"`, and `"userId"` (default `0xFE`).
+
+Request:
+```json
+{
+  "cmd": "native",
+  "template": "volume",
+  "message": "Audio Volume",
+  "soundEffect": "default",
+  "value": 75,
+  "isLogged": true
+}
+```
+Response:
+```json
+{"ok":true,"mode":"native","template":"volume","id":"482910386","ret":0}
 ```
 
 ### `shutdown` — Graceful Exit
@@ -87,5 +141,5 @@ Responses start with `HTTP/1.1 200` (Awake) or `HTTP/1.1 620` (Standby).
 | Client connect timeout | `1.5 s` (toast/ping), `3.0 s` (deploy) | Absorbs Wi-Fi jitter & ARP wake |
 | Client read timeout | `1.2 s` ping, `3.0 s` Orbis, `4.0 s` Interactive | Covers cold `dlopen("libSceNotification.sprx")` |
 | Deploy-to-ping backoff | `150, 250, 400, 600, 800, 1000, 1200 ms` | Covers `elfldr` spawn + prior-instance kill |
-| Interactive toast TTL | `30 s` | `expirationDateTime = now + 30 s` |
+| Rest Mode resume settle | `1.5 s` + read-only `KstuffFpkgResume` poll (up to `5 s`) | Waits for NIC + `kstuff-ng-p2k v1.06.3` cleanly |
 | Min sequence interval | `350 ms` hard floor (`2.5–3.5 s` default) | Prevents ShellUI queue drops |

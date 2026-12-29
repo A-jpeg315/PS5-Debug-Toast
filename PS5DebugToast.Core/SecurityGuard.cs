@@ -461,7 +461,15 @@ public static class SecurityGuard
         {
             byte[] b = ip.GetAddressBytes();
             if (b[0] == 0) return false;                               // 0.0.0.0/8 unspecified
-            if (b[0] == 169 && b[1] == 254) return false;              // 169.254.0.0/16 link-local / cloud metadata
+            if (b[0] == 169 && b[1] == 254)
+            {
+                // Allow direct-cable IPv4 link-local (169.254.0.0/16) while blocking metadata & reserved endpoints.
+                if (b[2] == 169 && b[3] is 254 or 253 or 123) return false;
+                if (b[2] == 170 && b[3] == 2) return false;
+                if (b[2] == 0 && b[3] == 0) return false;
+                if (b[2] == 255 && b[3] == 255) return false;
+                return true;
+            }
             if (b[0] >= 224) return false;                             // multicast, reserved, broadcast
             if (b[0] == 127) return true;                              // 127.0.0.0/8 loopback
             if (b[0] == 10) return true;                               // 10.0.0.0/8 RFC 1918

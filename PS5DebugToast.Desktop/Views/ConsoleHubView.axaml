@@ -27,6 +27,97 @@
                 </Grid>
             </Border>
 
+            <!-- Live ps5_toastd Telemetry Panel -->
+            <Border Classes="DeskPanel" Padding="14" IsVisible="{Binding HasDaemonTelemetry}">
+                <StackPanel Spacing="10">
+                    <Border Background="{StaticResource StatusWarnBgBrush}" BorderBrush="#66F59E0B" BorderThickness="1" CornerRadius="6" Padding="12,9" IsVisible="{Binding HasDaemonConflicts}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <Path Data="{StaticResource IconAlertTriangle}" Stroke="{StaticResource StatusWarnBrush}" StrokeThickness="1.8" Width="14" Height="14" Stretch="Uniform" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="Companion / port conflicts detected" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource StatusWarnBrush}" />
+                                <TextBlock Text="{Binding DaemonConflictsText}" FontSize="11.5" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextPrimaryBrush}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <Border Grid.Row="0" Grid.Column="0" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="FIRMWARE" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <TextBlock Text="{Binding DaemonFirmwareText}" FontSize="13" FontWeight="SemiBold" FontFamily="{StaticResource MonoFontFamily}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="0" Grid.Column="1" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="DAEMON PID" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <TextBlock Text="{Binding DaemonPidText}" FontSize="13" FontWeight="SemiBold" FontFamily="{StaticResource MonoFontFamily}" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="0" Grid.Column="2" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="REST MODE" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <TextBlock Text="{Binding DaemonRestModeText}" FontSize="12" FontFamily="{StaticResource MonoFontFamily}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="0" Grid.Column="3" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="RESUMES" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <TextBlock Text="{Binding DaemonResumesText}" FontSize="13" FontWeight="SemiBold" FontFamily="{StaticResource MonoFontFamily}" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1" Grid.Column="0" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="KSTUFF" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding DaemonKstuffBrush}" />
+                                    <TextBlock Text="{Binding DaemonKstuffText}" FontSize="12.5" FontWeight="SemiBold" FontFamily="{StaticResource MonoFontFamily}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Grid.Column="1" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="RESUME GATE" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding DaemonKstuffGateBrush}" />
+                                    <TextBlock Text="{Binding DaemonKstuffGateText}" FontSize="12.5" FontWeight="SemiBold" FontFamily="{StaticResource MonoFontFamily}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Grid.Column="2" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="SHADOWMOUNT" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="7" Height="7" Fill="{Binding DaemonShadowMountBrush}" />
+                                    <TextBlock Text="{Binding DaemonShadowMountText}" FontSize="12.5" FontWeight="SemiBold" FontFamily="{StaticResource MonoFontFamily}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Grid.Column="3" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="COMPANIONS" FontSize="10" FontWeight="SemiBold" Foreground="{StaticResource TextTertiaryBrush}" />
+                                <TextBlock Text="{Binding DaemonCompanionsText}" FontSize="11.5" FontFamily="{StaticResource MonoFontFamily}" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- Binary Integrity & Export Toolkit -->
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="2">
+                        <TextBlock Text="Binary integrity &amp; toolkit" FontSize="13.5" FontWeight="SemiBold" />
+                        <TextBlock Text="{Binding DaemonElfSummary}" FontSize="11.5" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextSecondaryBrush}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                        <Button Classes="Chip" Content="Export .elf" Click="ExportElf_Click" />
+                        <Button Classes="Chip" Content="Export .c" Click="ExportC_Click" />
+                        <Button Classes="Chip" Content="Export .js" Click="ExportJs_Click" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
             <!-- Transport & Ports -->
             <Border Classes="DeskPanel" Padding="16">
                 <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="10">
@@ -36,11 +127,11 @@
                     </StackPanel>
                     <StackPanel Grid.Column="1" Spacing="4">
                         <TextBlock Text="ELF loader port" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <NumericUpDown Value="{Binding ElfLoaderPort, Mode=TwoWay}" Minimum="1" Maximum="65535" />
+                        <NumericUpDown Value="{Binding ElfLoaderPortDecimal, Mode=TwoWay}" Minimum="1" Maximum="65535" FormatString="0" />
                     </StackPanel>
                     <StackPanel Grid.Column="2" Spacing="4">
                         <TextBlock Text="Daemon / Notify TCP port" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <NumericUpDown Value="{Binding TcpNotifyPort, Mode=TwoWay}" Minimum="1" Maximum="65535" />
+                        <NumericUpDown Value="{Binding TcpNotifyPortDecimal, Mode=TwoWay}" Minimum="1" Maximum="65535" FormatString="0" />
                     </StackPanel>
                     <StackPanel Grid.Row="1" Grid.ColumnSpan="2" Spacing="4">
                         <TextBlock Text="Optional PS5Upload bridge URL (text-only fallback)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
@@ -94,13 +185,16 @@
                     </Grid>
                     <ItemsControl ItemsSource="{Binding HealthServices}">
                         <ItemsControl.ItemTemplate>
-                            <DataTemplate x:DataType="core:ServiceProbeResult">
-                                <Grid Margin="10,0,10,8" ColumnDefinitions="180,100,130,*" ColumnSpacing="10">
-                                    <TextBlock Text="{Binding Label}" FontWeight="SemiBold" FontSize="12.5" />
-                                    <TextBlock Grid.Column="1" Text="{Binding PortText}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" />
-                                    <TextBlock Grid.Column="2" Text="{Binding StatusText}" FontSize="12" />
-                                    <TextBlock Grid.Column="3" Text="{Binding Detail}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
-                                </Grid>
+                            <DataTemplate x:DataType="vm:DesktopServiceProbeVm">
+                                <Border Margin="0,0,0,4" Padding="10,7" CornerRadius="4" Background="{StaticResource DeskSurfaceAltBrush}">
+                                    <Grid ColumnDefinitions="18,180,100,130,*" ColumnSpacing="10">
+                                        <Ellipse Width="7" Height="7" Fill="{Binding DotBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{Binding Label}" FontWeight="SemiBold" FontSize="12.5" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="2" Text="{Binding PortText}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="3" Text="{Binding StatusText}" FontSize="12" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="4" Text="{Binding Detail}" FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                                    </Grid>
+                                </Border>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>

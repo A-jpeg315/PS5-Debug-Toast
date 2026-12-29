@@ -5,7 +5,9 @@ namespace PS5DebugToast.WinUI;
 
 public partial class App : Application
 {
-    public static MainWindow? CurrentMainWindow { get; private set; }
+    public static MainWindow? CurrentMainWindow { get; internal set; }
+    internal static bool SmokeUiMode { get; set; }
+    internal static int SmokeUiExitCode { get; set; }
 
     public App()
     {
@@ -18,13 +20,31 @@ public partial class App : Application
                 File.WriteAllText(log, $"{DateTime.Now:O}\n{e.Message}\n{e.Exception}\n");
             }
             catch { }
+
+            if (SmokeUiMode)
+            {
+                Console.Error.WriteLine($"FAIL: WinUI unhandled exception during smoke test: {e.Message}\n{e.Exception}");
+                SmokeUiExitCode = 1;
+                Exit();
+            }
         };
     }
 
     protected override void OnLaunched(LaunchActivatedEventArgs args)
     {
-        AppSettings settings = SettingsStore.LoadSettings();
-        CurrentMainWindow = new MainWindow(settings);
+        AppSettings settings = SmokeUiMode
+            ? new AppSettings
+            {
+                SelectedConsoleHost = "192.0.2.10",
+                SelectedConsoleName = "PS5-Smoke",
+                TransportMode = "auto",
+                ElfLoaderPort = 9021,
+                TcpNotifyPort = 6969,
+                ClickToSend = true
+            }
+            : SettingsStore.LoadSettings();
+
+        CurrentMainWindow = new MainWindow(settings, SmokeUiMode);
         CurrentMainWindow.Activate();
     }
 }

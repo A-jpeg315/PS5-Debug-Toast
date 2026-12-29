@@ -13,12 +13,14 @@ public sealed class ElfAndPayloadTests
         Assert.Equal(64, info.Sha256.Length);
         Assert.Matches(@"^\d+\.\d KB \([\d,]+ B\)$", info.SizeFormatted);
         Ps5ElfBuilder.ValidatePs5ElfHeader(info.Bytes, "ps5_toastd.elf");
+        Assert.Equal(0UL, BitConverter.ToUInt64(info.Bytes, 24));
     }
 
     [Fact]
     public void SidecarOneShotElf_PatchesIconAndPlainCleanly()
     {
         PayloadFileInfo info = PayloadLocator.LoadOneShotElf();
+        Assert.Equal(0UL, BitConverter.ToUInt64(info.Bytes, 24));
         byte[] withIcon = Ps5ElfBuilder.BuildToastElfFromTemplate(info.Bytes, "Trophy Unlocked", "Platinum!", PresetCatalog.UriTrophy);
         Ps5ElfBuilder.ValidatePatchedOneShotElf(withIcon, "Trophy Unlocked", PresetCatalog.UriTrophy);
         Assert.Equal(info.SizeBytes, withIcon.Length);
@@ -46,6 +48,36 @@ public sealed class ElfAndPayloadTests
         bad[56] = 1;
 
         Assert.Throws<InvalidDataException>(() => Ps5ElfBuilder.ValidatePs5ElfHeader(bad, "malformed"));
+    }
+
+    [Fact]
+    public void SidecarElfs_IncludeRelapseFw700Through1360Support()
+    {
+        byte[][] fwImmediates =
+        [
+            [0x00, 0x00, 0x00, 0x07], // 0x07000000 (FW 7.00)
+            [0x00, 0x00, 0x61, 0x07], // 0x07610000 (FW 7.61)
+            [0x00, 0x00, 0x00, 0x08], // 0x08000000 (FW 8.00)
+            [0x00, 0x00, 0x00, 0x09], // 0x09000000 (FW 9.00)
+            [0x00, 0x00, 0x60, 0x09], // 0x09600000 (FW 9.60)
+            [0x00, 0x00, 0x00, 0x10], // 0x10000000 (FW 10.00)
+            [0x00, 0x00, 0x00, 0x11], // 0x11000000 (FW 11.00)
+            [0x00, 0x00, 0x00, 0x12], // 0x12000000 (FW 12.00)
+            [0x00, 0x00, 0x70, 0x12], // 0x12700000 (FW 12.70)
+            [0x00, 0x00, 0x00, 0x13], // 0x13000000 (FW 13.00)
+            [0x00, 0x00, 0x42, 0x13], // 0x13420000 (FW 13.42)
+            [0x00, 0x00, 0x60, 0x13]  // 0x13600000 (FW 13.60)
+        ];
+
+        foreach (PayloadFileInfo info in new[] { PayloadLocator.LoadDaemonElf(), PayloadLocator.LoadOneShotElf() })
+        {
+            foreach (byte[] needle in fwImmediates)
+            {
+                Assert.True(
+                    info.Bytes.AsSpan().IndexOf(needle) >= 0,
+                    $"{info.FileName} is missing Relapse firmware check {BitConverter.ToString(needle)}");
+            }
+        }
     }
 
     [Fact]

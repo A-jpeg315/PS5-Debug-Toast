@@ -118,6 +118,23 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdLin
         return 1;
     }
 
+    wchar_t targetDir[4096];
+    size_t targetLen = wlen(targetPath);
+    size_t targetSlash = 0;
+    int foundTargetSlash = 0;
+    for (size_t i = 0; i < targetLen; i++) {
+        targetDir[i] = targetPath[i];
+        if (targetPath[i] == L'\\' || targetPath[i] == L'/') {
+            targetSlash = i;
+            foundTargetSlash = 1;
+        }
+    }
+    if (foundTargetSlash) {
+        targetDir[targetSlash + 1] = L'\0';
+    } else {
+        targetDir[0] = L'\0';
+    }
+
     const wchar_t *args = skip_argv0(GetCommandLineW());
     int hasArgs = (*args != L'\0');
 
@@ -152,7 +169,7 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdLin
             TRUE,
             0,
             NULL,
-            NULL,
+            foundTargetSlash ? targetDir : NULL,
             &si,
             &pi)) {
         DWORD err = GetLastError();
@@ -168,6 +185,28 @@ int WINAPI wWinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, PWSTR lpCmdLin
         GetExitCodeProcess(pi.hProcess, &exitCode);
         CloseHandle(pi.hThread);
         CloseHandle(pi.hProcess);
+        return (int)exitCode;
+    }
+
+    DWORD waitRes = WaitForSingleObject(pi.hProcess, 1500);
+    if (waitRes == WAIT_OBJECT_0) {
+        DWORD exitCode = 1;
+        GetExitCodeProcess(pi.hProcess, &exitCode);
+        CloseHandle(pi.hThread);
+        CloseHandle(pi.hProcess);
+        if (exitCode != 0) {
+            wchar_t msg[512];
+            wsprintfW(
+                msg,
+                L"PS5DebugToast.WinUI.exe exited immediately (code %lu / 0x%08lX).\n\n"
+                L"Ensure both prerequisites are installed:\n"
+                L"  - .NET 10 Desktop Runtime (x64)\n"
+                L"  - Windows App Runtime 1.8 (x64)\n\n"
+                L"Check %%TEMP%%\\PS5DebugToast_WinUI_crash.log for details.",
+                (unsigned long)exitCode,
+                (unsigned long)exitCode);
+            MessageBoxW(NULL, msg, L"PS5 Debug Toast", MB_OK | MB_ICONERROR);
+        }
         return (int)exitCode;
     }
 

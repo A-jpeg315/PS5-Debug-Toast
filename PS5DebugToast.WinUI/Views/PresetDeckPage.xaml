@@ -14,11 +14,17 @@
                            Style="{StaticResource TitleTextBlockStyle}"
                            FontSize="22"
                            AutomationProperties.AutomationId="PresetDeckHeading" />
-                <TextBlock Text="{x:Bind GetCountLabel(ViewModel.VisibleCount, ViewModel.TotalPresetCount), Mode=OneWay}"
-                           Style="{StaticResource CaptionTextBlockStyle}"
-                           Foreground="{ThemeResource TextFillColorSecondaryBrush}"
-                           VerticalAlignment="Bottom"
-                           Margin="0,0,0,3" />
+                <Border Padding="7,2"
+                        CornerRadius="10"
+                        Background="{ThemeResource DeskSurfaceAltBrush}"
+                        BorderBrush="{ThemeResource DeskStrokeBrush}"
+                        BorderThickness="1"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="{x:Bind GetCountLabel(ViewModel.VisibleCount, ViewModel.TotalPresetCount), Mode=OneWay}"
+                               Style="{StaticResource MonoCaptionTextStyle}"
+                               FontSize="11"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Border>
             </StackPanel>
 
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
@@ -175,7 +181,9 @@
                                                 Visibility="{x:Bind HasHotkey, Mode=OneWay, Converter={StaticResource BoolToVis}}"
                                                 Padding="5,1"
                                                 CornerRadius="3"
-                                                Background="{ThemeResource ControlFillColorSecondaryBrush}"
+                                                Background="#FF0E1420"
+                                                BorderBrush="#2EFFFFFF"
+                                                BorderThickness="1,1,1,2"
                                                 VerticalAlignment="Center">
                                             <TextBlock Text="{x:Bind HotkeyLabel, Mode=OneWay}"
                                                        Style="{StaticResource MonoCaptionTextStyle}"
@@ -216,6 +224,17 @@
                                     ToolTipService.ToolTip="Edit in Toast Studio"
                                     AutomationProperties.Name="Edit preset in Toast Studio">
                                 <FontIcon Glyph="&#xE70F;" FontSize="11.5" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                            </Button>
+                            <Button Click="DeleteBtn_Click"
+                                    Tag="{x:Bind}"
+                                    Visibility="{x:Bind IsCustom, Converter={StaticResource BoolToVis}}"
+                                    Background="Transparent"
+                                    BorderThickness="0"
+                                    Width="28" Height="28"
+                                    Padding="0"
+                                    ToolTipService.ToolTip="Delete custom preset"
+                                    AutomationProperties.Name="Delete custom preset">
+                                <FontIcon Glyph="&#xE74D;" FontSize="11.5" Foreground="{ThemeResource StatusErrBrush}" />
                             </Button>
                         </StackPanel>
                     </Grid>

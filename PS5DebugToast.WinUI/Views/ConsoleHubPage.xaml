@@ -52,6 +52,89 @@
                 </StackPanel>
             </controls:SettingsCard>
 
+            <!-- Live ps5_toastd Telemetry Panel -->
+            <Border Style="{StaticResource DeskPanelBorderStyle}"
+                    Padding="14"
+                    Visibility="{x:Bind ViewModel.HasDaemonTelemetry, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                <StackPanel Spacing="10">
+                    <Border Background="{ThemeResource StatusWarnBgBrush}"
+                            BorderBrush="#66F59E0B"
+                            BorderThickness="1"
+                            CornerRadius="6"
+                            Padding="12,9"
+                            Visibility="{x:Bind ViewModel.HasDaemonConflicts, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                            <FontIcon Glyph="&#xE7BA;" FontSize="14" Foreground="{ThemeResource StatusWarnBrush}" VerticalAlignment="Center" />
+                            <StackPanel Grid.Column="1" Spacing="2">
+                                <TextBlock Text="Companion / port conflicts detected" FontSize="12.5" FontWeight="SemiBold" Foreground="{ThemeResource StatusWarnBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.DaemonConflictsText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" />
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,*,*,*" RowDefinitions="Auto,Auto" ColumnSpacing="8" RowSpacing="8">
+                        <Border Grid.Row="0" Grid.Column="0" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="FIRMWARE" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.DaemonFirmwareText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="0" Grid.Column="1" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="DAEMON PID" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.DaemonPidText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="0" Grid.Column="2" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="REST MODE" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.DaemonRestModeText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="12" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="0" Grid.Column="3" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="RESUMES" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.DaemonResumesText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="13" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </Border>
+
+                        <Border Grid.Row="1" Grid.Column="0" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="KSTUFF" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="7" Height="7" Fill="{x:Bind ViewModel.DaemonKstuffBrush, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.DaemonKstuffText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="12.5" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Grid.Column="1" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="RESUME GATE" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="7" Height="7" Fill="{x:Bind ViewModel.DaemonKstuffGateBrush, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.DaemonKstuffGateText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="12.5" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Grid.Column="2" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="SHADOWMOUNT" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <Ellipse Width="7" Height="7" Fill="{x:Bind ViewModel.DaemonShadowMountBrush, Mode=OneWay}" />
+                                    <TextBlock Text="{x:Bind ViewModel.DaemonShadowMountText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="12.5" FontWeight="SemiBold" />
+                                </StackPanel>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Row="1" Grid.Column="3" Background="{ThemeResource DeskSurfaceAltBrush}" BorderBrush="{ThemeResource DeskStrokeBrush}" BorderThickness="1" CornerRadius="6" Padding="10,8">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="COMPANIONS" FontSize="10" FontWeight="SemiBold" Foreground="{ThemeResource TextFillColorTertiaryBrush}" />
+                                <TextBlock Text="{x:Bind ViewModel.DaemonCompanionsText, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" FontSize="11.5" TextTrimming="CharacterEllipsis" />
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <controls:SettingsCard Header="Binary integrity &amp; toolkit"
                                    Description="{x:Bind ViewModel.EmbeddedElfHash}"
                                    AutomationProperties.AutomationId="ElfIntegrityCard">
@@ -221,7 +304,7 @@
                                       Background="{ThemeResource DeskSurfaceAltBrush}"
                                       ColumnDefinitions="24,180,100,130,*"
                                       ColumnSpacing="10">
-                                    <FontIcon Grid.Column="0" Glyph="{x:Bind StateGlyph}" FontSize="12" VerticalAlignment="Center" />
+                                    <FontIcon Grid.Column="0" Glyph="{x:Bind StateGlyph}" FontSize="12" Foreground="{x:Bind StateBrush}" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="1" Text="{x:Bind Label}" Style="{StaticResource BodyTextBlockStyle}" FontWeight="SemiBold" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="2" Text="{x:Bind PortText}" Style="{StaticResource MonoCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" VerticalAlignment="Center" />
                                     <TextBlock Grid.Column="3" Text="{x:Bind StatusText}" Style="{StaticResource CaptionTextBlockStyle}" VerticalAlignment="Center" />

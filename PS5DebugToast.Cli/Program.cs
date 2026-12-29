@@ -110,7 +110,7 @@ internal static class Program
     private static void PrintHelp()
     {
         Console.WriteLine("""
-            PS5 Debug Toast CLI V1.0 — Standalone PS5 Notification Tool (Windows & Linux)
+            PS5 Debug Toast CLI V1.0.1 — Standalone PS5 Notification Tool (Windows & Linux)
 
             Usage:
               ps5debugtoast --check

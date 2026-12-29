@@ -1,4 +1,4 @@
-# PS5 Debug Toast V1.0 — Linux Guide
+# PS5 Debug Toast V1.0.1 — Linux Guide
 
 This archive contains the standalone **PS5 Debug Toast** desktop GUI (`ps5debugtoast-desktop`, Avalonia Fluent Dark) and single-file CLI (`ps5debugtoast`), plus the GPL-3.0-or-later PS5 ELF sidecar payloads (`payloads/ps5_toastd.elf` and `payloads/ps5_toast_oneshot.elf`).
 

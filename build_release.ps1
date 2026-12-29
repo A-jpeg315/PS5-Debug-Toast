@@ -1,6 +1,6 @@
 param(
-    [string]$Version = '1.0',
-    [string]$DaemonVersion = '1.0.0',
+    [string]$Version = '1.0.1',
+    [string]$DaemonVersion = '1.0.1',
     [string]$DotNetExe = $env:DOTNET_EXE,
     [string]$SdkRoot = $env:PS5_PAYLOAD_SDK,
     [string]$LlvmBin = $env:LLVM_BIN,
@@ -83,6 +83,25 @@ New-Item -ItemType Directory -Path $winAppDir, $winCliDir -Force | Out-Null
     -o $winAppDir
 if ($LASTEXITCODE -ne 0) { throw "WinUI publish failed" }
 
+# Verify compiled WinUI 3 XAML (.xbf) and PRI (.pri) assets made it into the published app\ folder
+$requiredWinUiAssets = @(
+    'App.xbf',
+    'MainWindow.xbf',
+    'PS5DebugToast.WinUI.pri',
+    'Styles\BrandResources.xbf',
+    'Views\ConsoleHubPage.xbf',
+    'Views\PresetDeckPage.xbf',
+    'Views\SequenceDirectorPage.xbf',
+    'Views\ToastStudioPage.xbf'
+)
+foreach ($rel in $requiredWinUiAssets) {
+    $assetPath = Join-Path $winAppDir $rel
+    if (-not (Test-Path $assetPath)) {
+        throw "WinUI publish missing required asset: $rel ($assetPath)"
+    }
+}
+Write-Host "OK: Verified all $($requiredWinUiAssets.Count) compiled WinUI XBF/PRI assets in app\" -ForegroundColor Green
+
 # Keep a single canonical payloads\ directory at the root of the bundle
 $dupPayloads = Join-Path $winAppDir 'payloads'
 if (Test-Path $dupPayloads) { Remove-Item $dupPayloads -Recurse -Force }
@@ -111,6 +130,23 @@ Copy-SidecarPayloads $winStage
 Copy-Item (Join-Path $root 'LICENSE') (Join-Path $winStage 'LICENSE') -Force
 Copy-Item (Join-Path $root 'THIRD_PARTY_LICENSES.txt') (Join-Path $winStage 'THIRD_PARTY_LICENSES.txt') -Force
 Copy-Item (Join-Path $root 'README.md') (Join-Path $winStage 'README.md') -Force
+
+# Live launch smoke test on staged Windows bundle (root launcher -> app\PS5DebugToast.WinUI.exe)
+Write-Host "Running staged Windows bundle --check and --smoke-ui..." -ForegroundColor Cyan
+$chkProc = Start-Process -FilePath $winLauncherExe -ArgumentList '--check' -Wait -PassThru -NoNewWindow
+if ($chkProc.ExitCode -ne 0) { throw "Staged Windows bundle --check failed ($($chkProc.ExitCode))" }
+$smokeProc = Start-Process -FilePath $winLauncherExe -ArgumentList '--smoke-ui' -Wait -PassThru -NoNewWindow
+if ($smokeProc.ExitCode -ne 0) { throw "Staged Windows bundle --smoke-ui failed ($($smokeProc.ExitCode))" }
+$winAppExe = [System.IO.Path]::GetFullPath((Join-Path $winAppDir 'PS5DebugToast.WinUI.exe'))
+for ($i = 0; $i -lt 30; $i++) {
+    $stillRunning = Get-Process -Name 'PS5DebugToast.WinUI' -ErrorAction SilentlyContinue | Where-Object {
+        try { $_.Path -and ([System.IO.Path]::GetFullPath($_.Path) -ieq $winAppExe) } catch { $false }
+    }
+    if (-not $stillRunning) { break }
+    Start-Sleep -Milliseconds 100
+}
+Start-Sleep -Milliseconds 200
+Write-Host "OK: Staged Windows bundle launched and passed 4-tab smoke test" -ForegroundColor Green
 
 $winZip = Join-Path $dist "PS5DebugToast-V$Version-win-x64.zip"
 Compress-Archive -Path (Join-Path $winStage '*') -DestinationPath $winZip -CompressionLevel Optimal -Force

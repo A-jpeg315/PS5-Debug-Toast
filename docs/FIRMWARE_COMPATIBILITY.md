@@ -11,11 +11,41 @@ Grounded in upstream `ps5-payload-dev/sdk` (`v0.50` + `crt1.o` from commit `ca93
 | **3.00 – 3.21** | Supported | Supported | Supported | Graceful fallback via `dlopen` | WebKit IPv6 (`:9020`) / UMTX / BD-J → `elfldr :9021` |
 | **4.00 – 4.51** | Supported | Supported | Verified (4.03 hardware) | `dlopen` + fallback | WebKit IPv6 / UMTX / BD-J (`ps5-jar-loader`) → `elfldr :9021` |
 | **5.00 – 6.50** | Supported | Supported | Supported | `dlopen` + fallback | UMTX / BD-J / Lua → `elfldr :9021`, `etaHEN` |
-| **7.00 – 7.61** | Supported | Supported | Supported | `dlopen` + fallback | BD-J (max 7.61) / Lua → `elfldr :9021`, `etaHEN` |
-| **8.00 – 9.60** | Supported | Supported | Supported (200 ms pacing on 9.60+) | `dlopen` + fallback | `remote_lua_loader` → `elfldr :9021`, `etaHEN` |
-| **10.00 – 13.60** | Supported | Supported | Verified (13.60 Pro) | `dlopen` + fallback | `remote_lua_loader` / Lapse → `elfldr :9021` |
+| **7.00 – 7.61** | Supported (Relapse-ready) | Supported | Supported | `dlopen` + fallback | Relapse (WebKit / Y2JB) / BD-J / Lua → `elfldr :9021`, `etaHEN` |
+| **8.00 – 9.60** | Supported (Relapse-ready) | Supported | Supported (200 ms pacing on 9.60+) | `dlopen` + fallback | Relapse (WebKit / Y2JB) / `remote_lua_loader` → `elfldr :9021`, `etaHEN` |
+| **10.00 – 13.60** | Supported (Relapse-ready) | Supported | Verified (13.60 Pro) | `dlopen` + fallback | Relapse (WebKit / Y2JB) / `remote_lua_loader` → `elfldr :9021`, `etaHEN` |
 | **14.00 – 14.22** | Supported | Supported | Supported | `dlopen` + fallback | [ElNino](https://github.com/BreadJS/elnino) WebKit → `elfldr :9021` (**no HEN**) |
 | **14.23, 14.40, 14.42** | Supported (built-in `crt1.o` `ca939c8d`) | Supported | Supported (**14.40 tested**) | `dlopen` + fallback | [ElNino](https://github.com/BreadJS/elnino) WebKit → `elfldr :9021` (**no HEN**) |
+
+## Relapse (FW 7.00–13.60) Testing & Coexistence
+
+Both `ps5_toastd.elf` and `ps5_toast_oneshot.elf` are compiled with `-Os -ffunction-sections -fdata-sections -e _start --gc-sections` and stripped (`--strip-unneeded --remove-section=.comment`), keeping non-overlapping `0x4000`-aligned `PT_LOAD` segments and verifying Relapse (`7.00`–`13.60`) and ElNino (`14.00`–`14.42`) firmware checks in `crt1.o`.
+
+- **Loader coexistence (`elfldr :9021`, `etaHEN`, `Y2JB`, `kstuff`, Payload Manager):**
+  - Startup writes the ready JSON ACK (`{"ok":true,"daemon":"ps5_toastd",...,"fw":"<x.xx>"}\n`) with POSIX `write()` rather than `send()`, so pipe/file-backed loaders do not hit `ENOTSOCK`.
+  - Trophy grade PNGs (`trophy_v2_*.png`) are staged lazily on the first `trophy` command (with size-match skip and atomic `.tmp` rename), so startup performs zero flash I/O before binding and detaching stdio for instant loader EOF.
+  - Re-deploy cleanly replaces prior instances via a non-blocking loopback `{"cmd":"shutdown"}\n` probe followed by `sysctl` matching both `ki_tdname` and `ki_comm` (using `offsetof(struct kinfo_proc, ...)`) and `EADDRINUSE` bind retry (~1.5 s).
+- **Diagnostics for multi-firmware testing:**
+  - `ping` returns detected `"fw"` and `"pid"` alongside live `"capabilities"`; startup Orbis toast displays `TCP :<port> - FW <x.xx>`.
+  - `ps5_toast_oneshot.elf` includes `"fw":"<x.xx>"` in its JSON ACK.
+  - `resolve_sce_notification_send()` checks `RTLD_DEFAULT` and falls back across `libSceNotification.sprx` paths with `RTLD_LAZY`/`RTLD_NOW` (rate-limited 10 s retry, never calling `dlclose()`), logging firmware and hex return codes to `klog`.
+  - Optional `"userId"` integer override is accepted in `native`, `trophy`, and `interactive` JSON requests (defaults to `0xFE`).
+  - Client sockets are closed before the 200 ms post-Sony-API pacing sleep so RPC latency stays snappy.
+
+## `Kstuff-ng-p2k v1.06.3` + `ShadowMount+` + Rest Mode
+
+Verified against upstream [`Pharaoh2k/kstuff-ng-p2k`](https://github.com/Pharaoh2k/kstuff-ng-p2k) (`v1.06-p2k.3`, FW `1.00–14.42`), [`drakmor/shadowMountPlus`](https://github.com/drakmor/shadowMountPlus), and [`itsPLK/ps5-payload-manager`](https://github.com/itsPLK/ps5-payload-manager) contracts:
+
+- **Recommended autoload order:** `elfldr` (`:9021`) → `kstuff-ng-p2k v1.06.3` → `ShadowMount+` → `ps5_toastd.elf` (with optional `ps5upload` / `ftpsrv` / `klogsrv` / `pldmgr`).
+- **Zero-interference coexistence:**
+  - `ps5_toastd.elf` registers both `sceKernelSetProcessName("ps5_toastd.elf")` and `SYS_thr_set_name("ps5_toastd.elf")`, ignores `SIGPIPE`/`SIGCHLD`/`SIGHUP`, never touches `kstuff`'s `KEKCALL` (`0xffffffff00000027`) directly, never writes or clears `SceSystemStateMgrInfo` or `KstuffFpkgResume`, and avoids `klog_printf` on the per-toast happy path (since `klog_printf` can block while a foreground game is running under `kstuff-ng-p2k v1.06.3`).
+- **Rest Mode suspend / resume lifecycle:**
+  - Uses a `poll()` loop with read-only `SceSystemStateMgrInfo` polling (`SYSTEM_STATE_WORKING = 1000`, `SYSTEM_STATE_MAIN_ON_STANDBY = 500`, `SUSPEND_ON_GOING = 300`), `SIGCONT` handling, and monotonic clock-jump detection (`>= 10 s`).
+  - Releases the listening socket immediately when leaving awake states so zero open sockets are held across S3 suspend.
+  - On wake, waits `1.5 s` for network stack settle plus a read-only poll on `KstuffFpkgResume` (up to `5 s` while `FPKG_RESUME_REQUEST` / `FPKG_SUSPEND_PREPARE` bits are active), re-scans companions, and cleanly rebinds `:6969` with **no noisy wake toast**.
+- **Non-blocking companion & conflict detection (and clean exit):**
+  - Startup runs a safe loopback `ping` probe before any shutdown (never killing or signaling a foreign listener on `:6969`). If a foreign payload already occupies `:6969`, `ps5_toastd.elf` logs the conflict, writes `{"ok":false,"err":"bind_failed_port_conflict",...}\n`, detaches stdio immediately, and exits `-2` so autoloaders move right along.
+  - `ping` returns live `restMode` (`"event_flag+sigcont"` or `"sigcont"`), `resumes`, `kstuff`, `kstuffResumeGate`, `shadowmount`, `companions`, and `conflicts` (e.g., `port_conflict`, `custompsnotify`, `hen_on_elnino`, `multiple_hens`).
 
 ## ElNino (FW 14.00–14.42) — Do Not Load a HEN
 

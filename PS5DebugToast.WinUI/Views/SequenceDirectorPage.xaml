@@ -27,58 +27,66 @@
             </Border>
         </Grid>
 
-        <!-- Playback & Preset Toolbar -->
-        <Border Grid.Row="1" Style="{StaticResource DeskPanelBorderStyle}" Padding="14,10">
-            <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
-                <ComboBox Grid.Column="0"
-                          HorizontalAlignment="Stretch"
-                          ItemsSource="{x:Bind ViewModel.AllSequences}"
-                          SelectedItem="{x:Bind ViewModel.SelectedSequence, Mode=TwoWay}"
-                          DisplayMemberPath="DisplayName"
-                          AutomationProperties.AutomationId="SequencePresetCombo"
-                          AutomationProperties.Name="Select notification sequence preset" />
+        <!-- Playback & Preset Toolbar + Live Progress Bar -->
+        <StackPanel Grid.Row="1" Spacing="6">
+            <Border Style="{StaticResource DeskPanelBorderStyle}" Padding="14,10">
+                <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="12">
+                    <ComboBox Grid.Column="0"
+                              HorizontalAlignment="Stretch"
+                              ItemsSource="{x:Bind ViewModel.AllSequences}"
+                              SelectedItem="{x:Bind ViewModel.SelectedSequence, Mode=TwoWay}"
+                              DisplayMemberPath="DisplayName"
+                              AutomationProperties.AutomationId="SequencePresetCombo"
+                              AutomationProperties.Name="Select notification sequence preset" />
 
-                <NumberBox Grid.Column="1"
-                           Width="128"
-                           Value="{x:Bind ViewModel.DelaySeconds, Mode=TwoWay}"
-                           Minimum="0.5"
-                           Maximum="60"
-                           SmallChange="0.5"
-                           SpinButtonPlacementMode="Inline"
-                           PlaceholderText="Delay (s)"
-                           AutomationProperties.AutomationId="SequenceDelayBox"
-                           AutomationProperties.Name="Default delay between steps in seconds" />
+                    <NumberBox Grid.Column="1"
+                               Width="128"
+                               Value="{x:Bind ViewModel.DelaySeconds, Mode=TwoWay}"
+                               Minimum="0.35"
+                               Maximum="60"
+                               SmallChange="0.15"
+                               SpinButtonPlacementMode="Inline"
+                               PlaceholderText="Delay (s)"
+                               AutomationProperties.AutomationId="SequenceDelayBox"
+                               AutomationProperties.Name="Default delay between steps in seconds" />
 
-                <ToggleSwitch Grid.Column="2"
-                              IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}"
-                              OnContent="Loop"
-                              OffContent="Once"
-                              MinWidth="0"
-                              VerticalAlignment="Center"
-                              AutomationProperties.AutomationId="SequenceLoopToggle" />
+                    <ToggleSwitch Grid.Column="2"
+                                  IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}"
+                                  OnContent="Loop"
+                                  OffContent="Once"
+                                  MinWidth="0"
+                                  VerticalAlignment="Center"
+                                  AutomationProperties.AutomationId="SequenceLoopToggle" />
 
-                <Button Grid.Column="3"
-                        Style="{StaticResource AccentButtonStyle}"
-                        Command="{x:Bind ViewModel.PlayCommand}"
-                        IsEnabled="{x:Bind InvertBool(ViewModel.IsRunning), Mode=OneWay}"
-                        AutomationProperties.AutomationId="SequencePlayBtn">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE768;" FontSize="12.5" />
-                        <TextBlock Text="Play" />
-                    </StackPanel>
-                </Button>
+                    <Button Grid.Column="3"
+                            Style="{StaticResource AccentButtonStyle}"
+                            Command="{x:Bind ViewModel.PlayCommand}"
+                            IsEnabled="{x:Bind InvertBool(ViewModel.IsRunning), Mode=OneWay}"
+                            AutomationProperties.AutomationId="SequencePlayBtn">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE768;" FontSize="12.5" />
+                            <TextBlock Text="Play" />
+                        </StackPanel>
+                    </Button>
 
-                <Button Grid.Column="4"
-                        Command="{x:Bind ViewModel.StopCommand}"
-                        IsEnabled="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
-                        AutomationProperties.AutomationId="SequenceStopBtn">
-                    <StackPanel Orientation="Horizontal" Spacing="6">
-                        <FontIcon Glyph="&#xE71A;" FontSize="12.5" />
-                        <TextBlock Text="Stop" />
-                    </StackPanel>
-                </Button>
-            </Grid>
-        </Border>
+                    <Button Grid.Column="4"
+                            Command="{x:Bind ViewModel.StopCommand}"
+                            IsEnabled="{x:Bind ViewModel.IsRunning, Mode=OneWay}"
+                            AutomationProperties.AutomationId="SequenceStopBtn">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <FontIcon Glyph="&#xE71A;" FontSize="12.5" />
+                            <TextBlock Text="Stop" />
+                        </StackPanel>
+                    </Button>
+                </Grid>
+            </Border>
+            <ProgressBar Minimum="0" Maximum="100"
+                         Value="{x:Bind ViewModel.ProgressPercent, Mode=OneWay}"
+                         Height="4"
+                         CornerRadius="2"
+                         Foreground="{ThemeResource BrandAccentHoverBrush}"
+                         Background="{ThemeResource DeskSurfaceAltBrush}" />
+        </StackPanel>
 
         <!-- Split Workspace: Live Timeline | Monospace Script -->
         <Grid Grid.Row="2" ColumnDefinitions="1.1*,1*" ColumnSpacing="18">
@@ -162,7 +170,7 @@
                 <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
                     <StackPanel Spacing="2">
                         <TextBlock Text="Sequence script" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                        <TextBlock Text="Format: Title | Subtitle | iconKey or cxml://... | delaySec"
+                        <TextBlock Text="Format: Title | Subtitle | iconKey or cxml://... | delaySec (min 0.35)"
                                    Style="{StaticResource MonoCaptionTextStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                     </StackPanel>

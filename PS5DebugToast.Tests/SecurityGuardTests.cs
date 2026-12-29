@@ -17,6 +17,7 @@ public sealed class SecurityGuardTests
     [InlineData("http://ps5.local:19113", true, true)]
     [InlineData("http://ps5.home.arpa:19113", true, true)]
     [InlineData("http://169.254.169.254/latest", true, false)] // cloud metadata blocked
+    [InlineData("http://169.254.1.10:19113", true, false)] // engine URL blocks link-local 169.254.*
     [InlineData("http://[::ffff:169.254.169.254]:19113", true, false)] // IPv4-mapped metadata blocked
     [InlineData("http://8.8.8.8:19113", true, false)] // public IP blocked under Allow LAN
     [InlineData("http://[::ffff:8.8.8.8]:19113", true, false)] // IPv4-mapped public IP blocked
@@ -35,6 +36,7 @@ public sealed class SecurityGuardTests
     [InlineData("192.168.50.10", true)]
     [InlineData("10.0.0.5", true)]
     [InlineData("172.16.4.20", true)]
+    [InlineData("169.254.1.10", true)] // direct-cable Ethernet link-local IPv4
     [InlineData("127.0.0.1", true)]
     [InlineData("[::1]", true)]
     [InlineData("[fd12:3456::1]", true)]
@@ -48,6 +50,11 @@ public sealed class SecurityGuardTests
     [InlineData("8.8.8.8", false)]
     [InlineData("1.1.1.1", false)]
     [InlineData("169.254.169.254", false)]
+    [InlineData("169.254.169.253", false)]
+    [InlineData("169.254.169.123", false)]
+    [InlineData("169.254.170.2", false)]
+    [InlineData("169.254.0.0", false)]
+    [InlineData("169.254.255.255", false)]
     [InlineData("::ffff:8.8.8.8", false)]
     [InlineData("2606:4700::1111", false)]
     [InlineData("example.com", false)]
@@ -68,13 +75,13 @@ public sealed class SecurityGuardTests
     [Fact]
     public async Task ResolveHomeNetworkAddressAsync_BlocksPublicAndTestNetAtConnectTime()
     {
-        string[] blocked = ["8.8.8.8", "192.0.2.10", "198.51.100.50", "203.0.113.5", "169.254.169.254", "example.com"];
+        string[] blocked = ["8.8.8.8", "192.0.2.10", "198.51.100.50", "203.0.113.5", "169.254.169.254", "169.254.169.253", "169.254.169.123", "169.254.170.2", "169.254.0.0", "169.254.255.255", "example.com"];
         foreach (string host in blocked)
         {
             await Assert.ThrowsAsync<InvalidOperationException>(() => SecurityGuard.ResolveHomeNetworkAddressAsync(host));
         }
 
-        string[] allowed = ["127.0.0.1", "192.168.50.10", "10.0.0.5", "172.16.4.20", "::1", "fd12:3456::1"];
+        string[] allowed = ["127.0.0.1", "192.168.50.10", "10.0.0.5", "172.16.4.20", "169.254.1.10", "::1", "fd12:3456::1"];
         foreach (string host in allowed)
         {
             System.Net.IPAddress resolved = await SecurityGuard.ResolveHomeNetworkAddressAsync(host);

@@ -19,6 +19,15 @@ public sealed class DaemonStatus
     public bool SupportsNativeTrophy { get; set; }
     public bool SupportsNativeTemplates { get; set; }
     public bool SupportsShutdown { get; set; }
+    public string FwVersion { get; set; } = string.Empty;
+    public int Pid { get; set; }
+    public string RestMode { get; set; } = string.Empty;
+    public int Resumes { get; set; }
+    public bool KstuffLoaded { get; set; }
+    public bool KstuffResumeGate { get; set; }
+    public bool ShadowMountLoaded { get; set; }
+    public List<string> Companions { get; set; } = [];
+    public List<string> Conflicts { get; set; } = [];
     public string RawMessage { get; set; } = string.Empty;
 }
 
@@ -94,6 +103,56 @@ public static class Ps5ToastDaemonClient
                 if (root.TryGetProperty("version", out JsonElement vEl) && vEl.ValueKind == JsonValueKind.String)
                 {
                     status.Version = vEl.GetString() ?? string.Empty;
+                }
+                if (root.TryGetProperty("fw", out JsonElement fwEl) && fwEl.ValueKind == JsonValueKind.String)
+                {
+                    status.FwVersion = SecurityGuard.SanitizeText(fwEl.GetString(), 24);
+                }
+                if (root.TryGetProperty("pid", out JsonElement pidEl) && pidEl.ValueKind == JsonValueKind.Number && pidEl.TryGetInt32(out int pid))
+                {
+                    status.Pid = pid;
+                }
+                if (root.TryGetProperty("restMode", out JsonElement rmEl) && rmEl.ValueKind == JsonValueKind.String)
+                {
+                    status.RestMode = SecurityGuard.SanitizeText(rmEl.GetString(), 32);
+                }
+                if (root.TryGetProperty("resumes", out JsonElement resEl) && resEl.ValueKind == JsonValueKind.Number && resEl.TryGetInt32(out int resumes))
+                {
+                    status.Resumes = Math.Max(0, resumes);
+                }
+                if (root.TryGetProperty("kstuff", out JsonElement ksEl) && ksEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    status.KstuffLoaded = ksEl.GetBoolean();
+                }
+                if (root.TryGetProperty("kstuffResumeGate", out JsonElement ksgEl) && ksgEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    status.KstuffResumeGate = ksgEl.GetBoolean();
+                }
+                if (root.TryGetProperty("shadowmount", out JsonElement smEl) && smEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    status.ShadowMountLoaded = smEl.GetBoolean();
+                }
+                if (root.TryGetProperty("companions", out JsonElement compEl) && compEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement item in compEl.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.String)
+                        {
+                            string s = SecurityGuard.SanitizeText(item.GetString(), 40);
+                            if (!string.IsNullOrEmpty(s)) status.Companions.Add(s);
+                        }
+                    }
+                }
+                if (root.TryGetProperty("conflicts", out JsonElement confEl) && confEl.ValueKind == JsonValueKind.Array)
+                {
+                    foreach (JsonElement item in confEl.EnumerateArray())
+                    {
+                        if (item.ValueKind == JsonValueKind.String)
+                        {
+                            string s = SecurityGuard.SanitizeText(item.GetString(), 48);
+                            if (!string.IsNullOrEmpty(s)) status.Conflicts.Add(s);
+                        }
+                    }
                 }
                 if (root.TryGetProperty("capabilities", out JsonElement capsEl) && capsEl.ValueKind == JsonValueKind.Array)
                 {

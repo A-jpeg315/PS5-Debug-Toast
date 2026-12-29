@@ -137,6 +137,9 @@ public sealed class ServiceProbeVm
     public string StatusText { get; }
     public string Detail { get; }
     public string StateGlyph => Online ? "\uE73E" : "\uE711";
+    public Brush StateBrush => Online
+        ? ColorHexHelper.BrushFromHex("#22C55E")
+        : ColorHexHelper.BrushFromHex("#708096");
 
     public ServiceProbeVm(ServiceProbeResult r)
     {

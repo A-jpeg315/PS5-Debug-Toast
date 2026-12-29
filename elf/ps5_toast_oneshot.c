@@ -7,6 +7,7 @@
  * before sending to elfldr (:9021 / :9020).
  */
 
+#include <ps5/kernel.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -56,23 +57,38 @@ OneShotPayloadBlock g_oneshot_payload = {
     }
 };
 
+static void format_ps5_fw_version(uint32_t fw, char *out, size_t cap) {
+    if (fw == 0) {
+        snprintf(out, cap, "unknown");
+        return;
+    }
+    unsigned int major = (fw >> 24) & 0xFFu;
+    unsigned int minor = (fw >> 16) & 0xFFu;
+    snprintf(out, cap, "%x.%02x", major, minor);
+}
+
 int main(void) {
     /* Ensure NUL termination even if patched aggressively */
     g_oneshot_payload.req.message[sizeof(g_oneshot_payload.req.message) - 1] = '\0';
     g_oneshot_payload.req.uri[sizeof(g_oneshot_payload.req.uri) - 1] = '\0';
     g_oneshot_payload.req.target_id = -1;
 
+    char fw[16];
+    format_ps5_fw_version(kernel_get_fw_version(), fw, sizeof(fw));
+
     int ret = sceKernelSendNotificationRequest(0, &g_oneshot_payload.req, sizeof(g_oneshot_payload.req), 0);
 
-    char ack[128];
+    char ack[160];
     int len = snprintf(
         ack, sizeof(ack),
-        "{\"ok\":%s,\"mode\":\"elfldr_oneshot\",\"icon\":%s,\"ret\":%d}\n",
+        "{\"ok\":%s,\"mode\":\"elfldr_oneshot\",\"icon\":%s,\"fw\":\"%s\",\"ret\":%d}\n",
         (ret == 0) ? "true" : "false",
         g_oneshot_payload.req.use_icon_image_uri ? "true" : "false",
+        fw,
         ret);
     if (len > 0) {
-        (void)write(STDOUT_FILENO, ack, (size_t)len);
+        size_t out_len = ((size_t)len >= sizeof(ack)) ? (sizeof(ack) - 1) : (size_t)len;
+        (void)write(STDOUT_FILENO, ack, out_len);
     }
     return ret;
 }

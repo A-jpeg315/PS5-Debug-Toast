@@ -14,7 +14,7 @@ internal static class Program
             if (cmd is "--help" or "-h")
             {
                 Console.WriteLine("""
-                    PS5 Debug Toast Desktop V1.0 — Cross-Platform Avalonia GUI
+                    PS5 Debug Toast Desktop V1.0.1 — Cross-Platform Avalonia GUI
 
                     Usage:
                       ps5debugtoast-desktop              Launch GUI
@@ -56,8 +56,22 @@ internal static class Program
             }
         }
 
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(filteredList.ToArray());
-        return (App.SmokeUiMode || !string.IsNullOrEmpty(App.DumpUiDirectory)) ? App.SmokeUiExitCode : 0;
+        try
+        {
+            BuildAvaloniaApp().StartWithClassicDesktopLifetime(filteredList.ToArray());
+            return (App.SmokeUiMode || !string.IsNullOrEmpty(App.DumpUiDirectory)) ? App.SmokeUiExitCode : 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"FAIL: PS5 Debug Toast Desktop failed to start: {ex}");
+            try
+            {
+                string logPath = Path.Combine(Path.GetTempPath(), "PS5DebugToast_Desktop_crash.log");
+                File.WriteAllText(logPath, $"{DateTime.Now:O}\n{ex}\n");
+            }
+            catch { }
+            return 1;
+        }
     }
 
     public static AppBuilder BuildAvaloniaApp()

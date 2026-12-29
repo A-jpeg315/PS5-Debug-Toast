@@ -60,7 +60,9 @@ function Build-Ps5Elf([string]$baseName) {
         -fno-stack-protector `
         -fno-plt `
         -femulated-tls `
-        -O2 -Wall -Wextra -Werror `
+        -ffunction-sections `
+        -fdata-sections `
+        -Os -Wall -Wextra -Werror `
         -c $src `
         -o $obj
     if ($LASTEXITCODE -ne 0) { throw "PS5 compile failed for $baseName ($LASTEXITCODE)" }
@@ -69,6 +71,8 @@ function Build-Ps5Elf([string]$baseName) {
     & $lld `
         -m elf_x86_64 `
         -pie `
+        -e _start `
+        --gc-sections `
         --eh-frame-hdr `
         --as-needed `
         -z max-page-size=0x4000 `
@@ -82,7 +86,7 @@ function Build-Ps5Elf([string]$baseName) {
         -o $elf
     if ($LASTEXITCODE -ne 0) { throw "PS5 link failed for $baseName ($LASTEXITCODE)" }
 
-    & $strip --strip-unneeded $elf
+    & $strip --strip-unneeded --remove-section=.comment $elf
     if ($LASTEXITCODE -ne 0) { throw "llvm-strip failed for $baseName ($LASTEXITCODE)" }
     Remove-Item $obj -Force -ErrorAction SilentlyContinue
 
@@ -95,20 +99,50 @@ function Build-Ps5Elf([string]$baseName) {
     if ($hdr -notmatch 'ELF64' -or $hdr -notmatch 'DYN' -or $hdr -notmatch 'X86-64' -or $hdr -notmatch '0x4000') {
         throw "ELF verification failed for $baseName.elf"
     }
+    if ($hdr -notmatch 'Entry point address:\s+0x0(\r?\n|$)') {
+        throw "ERROR: $baseName.elf entry point is not 0x0 — verify -e _start and section layout."
+    }
     if ($hdr -match 'libSceNotification\.sprx') {
         throw "ERROR: $baseName.elf must NOT hard-link libSceNotification.sprx (use dlopen!)"
     }
     if ($hdr -match 'libSceNet\.sprx') {
         throw "ERROR: $baseName.elf has unused DT_NEEDED libSceNet.sprx"
     }
-    $dis = & $objdump -d $elf
-    if ($LASTEXITCODE -ne 0) { throw "llvm-objdump failed for $baseName.elf ($LASTEXITCODE)" }
-    foreach ($fw in @('0x14230000', '0x14400000', '0x14420000')) {
-        if (-not ($dis -match [regex]::Escape($fw))) {
-            throw "ERROR: $baseName.elf is missing FW check $fw — rebuild crt1.o from ps5-payload-dev/sdk >= ca939c8d (FW 14.42)."
+    $prevEndPage = -1L
+    $loadCount = 0
+    foreach ($line in ($hdr -split '\r?\n')) {
+        if ($line -match '^\s*LOAD\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+(0x[0-9a-fA-F]+)\s+') {
+            $vaddr = [Convert]::ToInt64($Matches[2].Substring(2), 16)
+            $memsz = [Convert]::ToInt64($Matches[5].Substring(2), 16)
+            if (($vaddr -band 0x3FFFL) -ne 0L) {
+                throw ("ERROR: {0}.elf PT_LOAD[{1}] VirtAddr 0x{2:X} is not 0x4000-page-aligned." -f $baseName, $loadCount, $vaddr)
+            }
+            $startPage = $vaddr -shr 14
+            $endPage = if ($memsz -gt 0L) { ($vaddr + $memsz + 0x3FFFL) -shr 14 } else { $startPage }
+            if ($prevEndPage -ge 0L -and $prevEndPage -gt $startPage) {
+                throw ("ERROR: {0}.elf PT_LOAD[{1}] overlaps previous segment 0x4000 page range (prevEndPage={2}, startPage={3})." -f $baseName, $loadCount, $prevEndPage, $startPage)
+            }
+            $prevEndPage = $endPage
+            $loadCount++
         }
     }
-    Write-Host "OK: $baseName.elf verified (ELF64, ET_DYN PIE, EM_X86_64, 0x4000 align, clean DT_NEEDED, FW 14.23/14.40/14.42)"
+    if ($loadCount -eq 0) {
+        throw "ERROR: $baseName.elf has no PT_LOAD segments."
+    }
+    $dis = & $objdump -d $elf
+    if ($LASTEXITCODE -ne 0) { throw "llvm-objdump failed for $baseName.elf ($LASTEXITCODE)" }
+    $requiredFws = @(
+        '0x7000000', '0x7610000', '0x8000000', '0x9600000',
+        '0x10000000', '0x11000000', '0x12000000', '0x12700000',
+        '0x13000000', '0x13420000', '0x13600000',
+        '0x14000000', '0x14230000', '0x14400000', '0x14420000'
+    )
+    foreach ($fw in $requiredFws) {
+        if (-not ($dis -match [regex]::Escape($fw))) {
+            throw "ERROR: $baseName.elf is missing FW check $fw — rebuild crt1.o from ps5-payload-dev/sdk >= ca939c8d (FW 7.00-14.42)."
+        }
+    }
+    Write-Host "OK: $baseName.elf verified (ELF64, ET_DYN PIE, e_entry=0x0, EM_X86_64, $loadCount non-overlapping 0x4000 PT_LOADs, clean DT_NEEDED, Relapse FW 7.00-13.60 + ElNino 14.00-14.42)"
 }
 
 # 1. Host unit test for ps5_toastd JSON parser, surrogates, URI guards, templates

@@ -18,7 +18,7 @@ public sealed partial class MainWindow : Window
 {
     public MainViewModel ViewModel { get; }
 
-    public MainWindow(AppSettings settings)
+    public MainWindow(AppSettings settings, bool isSmokeUi = false)
     {
         ViewModel = new MainViewModel(settings, DispatcherQueue);
         InitializeComponent();
@@ -37,12 +37,61 @@ public sealed partial class MainWindow : Window
         ViewModel.NavigationRequested += SelectNavIndex;
         NavView.SelectedItem = NavView.MenuItems[0];
 
-        // Initial non-blocking probe
-        RootGrid.Loaded += async (_, _) => await ViewModel.ProbeAsync();
+        if (isSmokeUi)
+        {
+            RootGrid.Loaded += async (_, _) =>
+            {
+                try
+                {
+                    for (int i = 0; i < 4; i++)
+                    {
+                        SelectNavIndex(i);
+                        await Task.Delay(80);
+                    }
+
+                    PayloadFileInfo? daemon = PayloadLocator.TryLoadDaemonElf();
+                    if (daemon == null)
+                    {
+                        throw new InvalidOperationException("Sidecar ps5_toastd.elf could not be located.");
+                    }
+
+                    Console.WriteLine($"OK: WinUI smoke test passed (4 tabs, daemon={daemon.SizeBytes}B)");
+                    App.SmokeUiExitCode = 0;
+                }
+                catch (Exception ex)
+                {
+                    Console.Error.WriteLine($"FAIL: WinUI smoke test failed: {ex}");
+                    App.SmokeUiExitCode = 1;
+                }
+                finally
+                {
+                    await Task.Delay(120);
+                    DispatcherQueue.TryEnqueue(Microsoft.UI.Dispatching.DispatcherQueuePriority.Low, () =>
+                    {
+                        try { SystemBackdrop = null; } catch { }
+                        Close();
+                    });
+                }
+            };
+        }
+        else
+        {
+            // Initial non-blocking probe
+            RootGrid.Loaded += async (_, _) => await ViewModel.ProbeAsync();
+        }
+
         Closed += (_, _) =>
         {
+            ViewModel.NavigationRequested -= SelectNavIndex;
+            try { SystemBackdrop = null; } catch { }
             ViewModel.Sequences.Dispose();
-            SettingsStore.SaveSettings(ViewModel.Settings);
+            if (!isSmokeUi)
+            {
+                SettingsStore.SaveSettings(ViewModel.Settings);
+            }
+            App.CurrentMainWindow = null;
+            try { Console.Out.Flush(); Console.Error.Flush(); } catch { }
+            Environment.Exit(isSmokeUi ? App.SmokeUiExitCode : 0);
         };
     }
 
@@ -54,6 +103,7 @@ public sealed partial class MainWindow : Window
         IntPtr hWnd = WindowNative.GetWindowHandle(this);
         Microsoft.UI.WindowId windowId = Win32Interop.GetWindowIdFromWindow(hWnd);
         AppWindow appWindow = AppWindow.GetFromWindowId(windowId);
+        appWindow.Closing += (_, _) => { try { SystemBackdrop = null; } catch { } };
 
         uint dpi = GetDpiForWindow(hWnd);
         double scale = dpi > 0 ? dpi / 96.0 : 1.0;

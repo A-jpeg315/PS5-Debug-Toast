@@ -309,4 +309,102 @@ public sealed class MockDaemonAndRouterTests
         Assert.Equal(expectedElf, uploadedBodies[0]);
         Assert.Equal(expectedElf, uploadedBodies[1]);
     }
+
+    [Fact]
+    public async Task PingAsync_ParsesEnrichedTelemetryFields()
+    {
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        int port = ((IPEndPoint)server.LocalEndpoint).Port;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        Task serverTask = Task.Run(async () =>
+        {
+            using TcpClient cli = await server.AcceptTcpClientAsync(cts.Token);
+            using NetworkStream ns = cli.GetStream();
+            using var reader = new StreamReader(ns, Encoding.UTF8);
+            _ = await reader.ReadLineAsync(cts.Token);
+            string json =
+                "{\"ok\":true,\"daemon\":\"ps5_toastd\",\"version\":\"1.0.1\",\"port\":6969," +
+                "\"fw\":\"13.60\",\"pid\":2048,\"restMode\":\"event_flag+sigcont\",\"resumes\":3," +
+                "\"kstuff\":true,\"kstuffResumeGate\":true,\"shadowmount\":true," +
+                "\"companions\":[\"kstuff\",\"shadowmount\",\"pldmgr\"],\"conflicts\":[\"custompsnotify\"]," +
+                "\"capabilities\":[\"orbis_icon\",\"interactive_toast\",\"native_trophy\",\"native_templates\",\"shutdown\"]}\n";
+            byte[] b = Encoding.UTF8.GetBytes(json);
+            await ns.WriteAsync(b, cts.Token);
+            await ns.FlushAsync(cts.Token);
+        }, cts.Token);
+
+        DaemonStatus st = await Ps5ToastDaemonClient.PingAsync("127.0.0.1", port, 1000, cts.Token);
+        await serverTask;
+
+        Assert.True(st.Online);
+        Assert.Equal("1.0.1", st.Version);
+        Assert.Equal("13.60", st.FwVersion);
+        Assert.Equal(2048, st.Pid);
+        Assert.Equal("event_flag+sigcont", st.RestMode);
+        Assert.Equal(3, st.Resumes);
+        Assert.True(st.KstuffLoaded);
+        Assert.True(st.KstuffResumeGate);
+        Assert.True(st.ShadowMountLoaded);
+        Assert.Equal(["kstuff", "shadowmount", "pldmgr"], st.Companions);
+        Assert.Equal(["custompsnotify"], st.Conflicts);
+        Assert.True(st.SupportsNativeTrophy);
+        Assert.True(st.SupportsNativeTemplates);
+    }
+
+    [Fact]
+    public void SendHistoryEntry_RoundTripsNativeAndInteractiveFields()
+    {
+        string tmp = Path.Combine(Path.GetTempPath(), $"ps5dt_hist_{Guid.NewGuid():N}.json");
+        try
+        {
+            var entries = new[]
+            {
+                new SendHistoryEntry
+                {
+                    Timestamp = "12:34:56",
+                    ConsoleHost = "192.168.50.10",
+                    Transport = "Daemon:6969",
+                    LatencyMs = 42,
+                    Ok = true,
+                    Title = "Audio Volume",
+                    Subtitle = "Level updated",
+                    IconKey = "sound",
+                    IconUri = PresetCatalog.UriSystem,
+                    IsInteractive = true,
+                    InteractiveIconType = "Url",
+                    IsNativeTemplate = true,
+                    NativeTemplate = "volume",
+                    NativeIcon = "sound_speaking",
+                    IndicatorValue = 68,
+                    DeviceType = "psmove",
+                    BatteryState = "low",
+                    ChannelType = "SystemFeedback",
+                    SoundEffect = "default",
+                    ExtraMessage = "Extra line",
+                    ActionName = "Open Settings",
+                    ActionUrl = "pssettings:play?function=debug_settings"
+                }
+            };
+            SettingsStore.SaveHistory(entries, tmp);
+            List<SendHistoryEntry> loaded = SettingsStore.LoadHistory(tmp);
+
+            Assert.Single(loaded);
+            SendHistoryEntry h = loaded[0];
+            Assert.Equal("Url", h.InteractiveIconType);
+            Assert.Equal("volume", h.NativeTemplate);
+            Assert.Equal("sound_speaking", h.NativeIcon);
+            Assert.Equal(68, h.IndicatorValue);
+            Assert.Equal("psmove", h.DeviceType);
+            Assert.Equal("low", h.BatteryState);
+            Assert.Equal("SystemFeedback", h.ChannelType);
+            Assert.Equal("default", h.SoundEffect);
+            Assert.Equal("Extra line", h.ExtraMessage);
+        }
+        finally
+        {
+            try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
+        }
+    }
 }

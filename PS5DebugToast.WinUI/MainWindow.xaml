@@ -25,15 +25,27 @@
                         Orientation="Horizontal"
                         Spacing="10"
                         VerticalAlignment="Center">
-                <Border Width="24" Height="24"
+                <Border Width="26" Height="26"
                         CornerRadius="6"
                         Background="{ThemeResource BrandAccentBrush}"
+                        BorderBrush="#33FFFFFF"
+                        BorderThickness="0,1,0,0"
                         VerticalAlignment="Center">
-                    <FontIcon Glyph="&#xE7FC;" FontSize="13" Foreground="White" />
+                    <FontIcon Glyph="&#xE7FC;" FontSize="13.5" Foreground="White" />
                 </Border>
                 <TextBlock Text="PS5 Debug Toast"
                            Style="{StaticResource BodyStrongTextBlockStyle}"
+                           FontSize="14.5"
                            VerticalAlignment="Center" />
+                <Border Padding="5,1"
+                        CornerRadius="3"
+                        Background="#1FFFFFFF"
+                        VerticalAlignment="Center">
+                    <TextBlock Text="V1.0.1"
+                               Style="{StaticResource MonoCaptionTextStyle}"
+                               FontSize="10"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                </Border>
             </StackPanel>
 
             <!-- Drag spacer in column 1 -->

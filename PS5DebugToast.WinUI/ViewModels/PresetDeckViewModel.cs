@@ -178,26 +178,40 @@ public sealed partial class PresetDeckViewModel : ObservableObject
 
     public void ExportPresetsToFile(string path)
     {
-        SettingsStore.SaveCustomPresets(_customPresets, path);
-        _main.ShowBanner("Exported custom presets", $"Saved {_customPresets.Count} preset(s) to {Path.GetFileName(path)}.", InfoBarSeverity.Success);
+        try
+        {
+            SettingsStore.SaveCustomPresets(_customPresets, path);
+            _main.ShowBanner("Exported custom presets", $"Saved {_customPresets.Count} preset(s) to {Path.GetFileName(path)}.", InfoBarSeverity.Success);
+        }
+        catch (Exception ex)
+        {
+            _main.ShowBanner("Export failed", ex.Message, InfoBarSeverity.Error);
+        }
     }
 
     public void ImportPresetsFromFile(string path)
     {
-        List<PresetItem> imported = SettingsStore.LoadCustomPresets(path);
-        int added = 0;
-        foreach (PresetItem p in imported)
+        try
         {
-            if (!_customPresets.Any(x => x.UniqueKey == p.UniqueKey))
+            List<PresetItem> imported = SettingsStore.LoadCustomPresets(path);
+            int added = 0;
+            foreach (PresetItem p in imported)
             {
-                _customPresets.Add(p);
-                added++;
+                if (!_customPresets.Any(x => x.UniqueKey == p.UniqueKey))
+                {
+                    _customPresets.Add(p);
+                    added++;
+                }
             }
+            SettingsStore.SaveCustomPresets(_customPresets);
+            RefreshCounts();
+            RebuildVisible();
+            _main.ShowBanner("Imported presets", $"Added {added} new custom preset(s).", InfoBarSeverity.Success);
         }
-        SettingsStore.SaveCustomPresets(_customPresets);
-        RefreshCounts();
-        RebuildVisible();
-        _main.ShowBanner("Imported presets", $"Added {added} new custom preset(s).", InfoBarSeverity.Success);
+        catch (Exception ex)
+        {
+            _main.ShowBanner("Import failed", ex.Message, InfoBarSeverity.Error);
+        }
     }
 
     [RelayCommand]
@@ -261,6 +275,15 @@ public sealed partial class PresetDeckViewModel : ObservableObject
         if (card == null) return;
         _main.Studio.LoadFromPreset(card.Item);
         _main.RequestNavigate(1);
+    }
+
+    [RelayCommand]
+    public void DeletePreset(PresetCardVm? card)
+    {
+        if (card == null || !card.IsCustom) return;
+        string title = card.Title;
+        DeleteCustom(card.Item);
+        _main.ShowBanner("Deleted preset", $"Removed \"{title}\" from Custom presets.", InfoBarSeverity.Informational);
     }
 
     [RelayCommand]

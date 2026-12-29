@@ -45,4 +45,25 @@
     <Content Include="..\elf\LICENSE" Link="payloads\LICENSE-GPLv3.txt" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="..\assets\app.ico" Link="app.ico" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+
+  <!-- Ensure compiled WinUI 3 XAML (.xbf) and PRI (.pri) files are always included in unpackaged dotnet publish -->
+  <Target Name="IncludeWinUiXbfAndPriInPublish" AfterTargets="ComputeFilesToPublish">
+    <ItemGroup>
+      <_WinUiExistingFull Include="@(ResolvedFileToPublish->'%(FullPath)')" />
+      <_WinUiExistingRel Include="@(ResolvedFileToPublish->'%(RelativePath)')" />
+      <_WinUiCompiledAssets Include="$(OutDir)**\*.xbf;$(OutDir)**\*.pri;$(OutDir)**\*.xr.xml"
+                            Exclude="$(OutDir)payloads\**;@(_WinUiExistingFull)" />
+      <_WinUiCompiledByRel Include="@(_WinUiCompiledAssets->'%(RecursiveDir)%(Filename)%(Extension)')">
+        <SourcePath>%(FullPath)</SourcePath>
+      </_WinUiCompiledByRel>
+      <_WinUiCompiledByRel Remove="@(_WinUiExistingRel)" />
+    </ItemGroup>
+    <ItemGroup Condition="'@(_WinUiCompiledByRel)' != ''">
+      <ResolvedFileToPublish Include="%(_WinUiCompiledByRel.SourcePath)">
+        <RelativePath>%(_WinUiCompiledByRel.Identity)</RelativePath>
+        <CopyToPublishDirectory>PreserveNewest</CopyToPublishDirectory>
+        <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
+      </ResolvedFileToPublish>
+    </ItemGroup>
+  </Target>
 </Project>

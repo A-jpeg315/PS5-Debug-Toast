@@ -83,6 +83,15 @@ public sealed class ConsoleHealthReport
     public bool DaemonOnline { get; set; }
     public string DaemonVersion { get; set; } = string.Empty;
     public bool DaemonInteractive { get; set; }
+    public string DaemonFwVersion { get; set; } = string.Empty;
+    public int DaemonPid { get; set; }
+    public string DaemonRestMode { get; set; } = string.Empty;
+    public int DaemonResumes { get; set; }
+    public bool DaemonKstuffLoaded { get; set; }
+    public bool DaemonKstuffResumeGate { get; set; }
+    public bool DaemonShadowMountLoaded { get; set; }
+    public List<string> DaemonCompanions { get; set; } = [];
+    public List<string> DaemonConflicts { get; set; } = [];
     public bool Elf9021Open { get; set; }
     public bool Elf9020Open { get; set; }
     public bool Notify6969Open { get; set; }
@@ -177,9 +186,30 @@ public static class Ps5LanDiscovery
                 report.DaemonOnline = true;
                 report.DaemonVersion = ping.Version;
                 report.DaemonInteractive = ping.SupportsInteractive;
+                report.DaemonFwVersion = ping.FwVersion;
+                report.DaemonPid = ping.Pid;
+                report.DaemonRestMode = ping.RestMode;
+                report.DaemonResumes = ping.Resumes;
+                report.DaemonKstuffLoaded = ping.KstuffLoaded;
+                report.DaemonKstuffResumeGate = ping.KstuffResumeGate;
+                report.DaemonShadowMountLoaded = ping.ShadowMountLoaded;
+                report.DaemonCompanions = [.. ping.Companions];
+                report.DaemonConflicts = [.. ping.Conflicts];
+                if (string.IsNullOrEmpty(report.SystemVersion) && !string.IsNullOrEmpty(ping.FwVersion) && ping.FwVersion != "unknown")
+                {
+                    report.SystemVersion = ping.FwVersion;
+                }
                 notifyDetail = ping.SupportsInteractive
                     ? $"ps5_toastd v{ping.Version} · Native + Interactive"
                     : $"ps5_toastd v{ping.Version} · Native icons";
+                if (!string.IsNullOrEmpty(ping.FwVersion) && ping.FwVersion != "unknown")
+                {
+                    notifyDetail += $" · FW {ping.FwVersion}";
+                }
+                if (ping.Conflicts.Count > 0)
+                {
+                    notifyDetail += $" · Conflicts: {string.Join(", ", ping.Conflicts)}";
+                }
             }
             else
             {
@@ -228,6 +258,10 @@ public static class Ps5LanDiscovery
             report.Summary = report.DaemonInteractive
                 ? $"Daemon v{report.DaemonVersion} live · Native icons + Interactive buttons"
                 : $"Daemon v{report.DaemonVersion} live · Native icons ready";
+            if (report.DaemonConflicts.Count > 0)
+            {
+                report.Summary += $" · ⚠ Conflicts: {string.Join(", ", report.DaemonConflicts)}";
+            }
         }
         else if (report.Notify6969Open)
         {

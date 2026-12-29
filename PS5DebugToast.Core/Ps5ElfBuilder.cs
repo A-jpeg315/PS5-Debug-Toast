@@ -137,6 +137,7 @@ public static class Ps5ElfBuilder
 
         ulong fileLen = (ulong)elf.Length;
         int ptLoadCount = 0;
+        var loadRanges = new List<(ulong StartPage, ulong EndPage)>();
         for (int i = 0; i < phnum; i++)
         {
             ulong uoff = phoff + (ulong)i * phentsize;
@@ -169,12 +170,27 @@ public static class Ps5ElfBuilder
                 {
                     throw new InvalidDataException($"{label} PT_LOAD[{ptLoadCount}] violates p_offset % align == p_vaddr % align.");
                 }
+                if ((pVaddr & (PageAlign - 1)) != 0)
+                {
+                    throw new InvalidDataException($"{label} PT_LOAD[{ptLoadCount}] vaddr 0x{pVaddr:X} is not 0x4000-page-aligned.");
+                }
+                ulong startPage = pVaddr >> 14;
+                ulong endPage = pMemsz > 0 ? ((pVaddr + pMemsz + (PageAlign - 1)) >> 14) : startPage;
+                loadRanges.Add((startPage, endPage));
                 ptLoadCount++;
             }
         }
         if (ptLoadCount == 0)
         {
             throw new InvalidDataException($"{label} has no PT_LOAD segments.");
+        }
+        loadRanges.Sort((a, b) => a.StartPage.CompareTo(b.StartPage));
+        for (int i = 1; i < loadRanges.Count; i++)
+        {
+            if (loadRanges[i - 1].EndPage > loadRanges[i].StartPage)
+            {
+                throw new InvalidDataException($"{label} PT_LOAD segments overlap on 0x4000 page boundary.");
+            }
         }
     }
 

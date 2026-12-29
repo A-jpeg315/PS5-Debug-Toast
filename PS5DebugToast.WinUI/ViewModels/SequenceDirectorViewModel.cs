@@ -35,6 +35,9 @@ public sealed partial class SequenceDirectorViewModel : ObservableObject, IDispo
     public partial string ProgressText { get; set; } = "Idle";
 
     [ObservableProperty]
+    public partial double ProgressPercent { get; set; }
+
+    [ObservableProperty]
     public partial bool CanDeleteSelected { get; set; }
 
     [ObservableProperty]
@@ -150,6 +153,7 @@ public sealed partial class SequenceDirectorViewModel : ObservableObject, IDispo
                     _main.Enqueue(() =>
                     {
                         HighlightStep(i);
+                        ProgressPercent = Math.Round((i + 1) * 100.0 / parsed.Count, 1);
                         ProgressText = LoopEnabled
                             ? $"Loop #{pass} · Step {i + 1}/{parsed.Count}"
                             : $"Step {i + 1}/{parsed.Count}";
@@ -158,7 +162,8 @@ public sealed partial class SequenceDirectorViewModel : ObservableObject, IDispo
                     await _main.DispatchToastAsync(step.Title, step.Subtitle, step.IconKey, step.IconUri, ct: ct)
                         .ConfigureAwait(false);
 
-                    double waitSec = step.DelaySecondsOverride > 0 ? (double)step.DelaySecondsOverride : Math.Clamp(DelaySeconds, 0.5, 60.0);
+                    double minDelay = (double)PresetCatalog.MinSequenceDelaySeconds;
+                    double waitSec = step.DelaySecondsOverride > 0 ? Math.Clamp((double)step.DelaySecondsOverride, minDelay, 60.0) : Math.Clamp(DelaySeconds, minDelay, 60.0);
                     if (i + 1 < parsed.Count || LoopEnabled)
                     {
                         await Task.Delay(TimeSpan.FromSeconds(waitSec), ct).ConfigureAwait(false);
@@ -170,6 +175,7 @@ public sealed partial class SequenceDirectorViewModel : ObservableObject, IDispo
             _main.Enqueue(() =>
             {
                 HighlightStep(-1);
+                ProgressPercent = 0;
                 ProgressText = "Completed";
             });
         }
@@ -178,6 +184,7 @@ public sealed partial class SequenceDirectorViewModel : ObservableObject, IDispo
             _main.Enqueue(() =>
             {
                 HighlightStep(-1);
+                ProgressPercent = 0;
                 ProgressText = "Stopped";
             });
         }
@@ -210,7 +217,7 @@ public sealed partial class SequenceDirectorViewModel : ObservableObject, IDispo
         {
             name = $"Custom {DateTime.Now:HH:mm}";
         }
-        var seq = new SequencePreset(name, (decimal)Math.Clamp(DelaySeconds, 0.5, 60.0), ScriptText, LoopEnabled, true);
+        var seq = new SequencePreset(name, (decimal)Math.Clamp(DelaySeconds, (double)PresetCatalog.MinSequenceDelaySeconds, 60.0), ScriptText, LoopEnabled, true);
         _customSequences.Add(seq);
         SettingsStore.SaveCustomSequences(_customSequences);
         NewSequenceName = string.Empty;

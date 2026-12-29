@@ -67,6 +67,14 @@ public sealed partial class PresetDeckPage : UserControl
         }
     }
 
+    private void DeleteBtn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is PresetCardVm card)
+        {
+            ViewModel.DeletePreset(card);
+        }
+    }
+
     private async void ImportBtn_Click(object sender, RoutedEventArgs e)
     {
         if (App.CurrentMainWindow == null) return;

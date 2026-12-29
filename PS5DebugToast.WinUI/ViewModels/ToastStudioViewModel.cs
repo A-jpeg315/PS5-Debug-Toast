@@ -115,6 +115,25 @@ public sealed partial class ToastStudioViewModel : ObservableObject
     public partial Brush TrophyTierBrush { get; set; } = ColorHexHelper.BrushFromHex("#7DD3FC");
 
     [ObservableProperty]
+    public partial Brush TrophyTierBgBrush { get; set; } = ColorHexHelper.SubtleTintFromHex("#7DD3FC", 0x33);
+
+    public string PreviewMetaChip => IsNativeTrophyMode
+        ? "♪ trophy · Trophies"
+        : IsNativeTemplateMode
+            ? $"♪ {SelectedSoundEffect} · {SelectedNativeTemplate}"
+            : IsInteractiveMode
+                ? $"♪ {ChannelType} · Interactive"
+                : $"Orbis · {SelectedIconKey}";
+
+    public string PreviewModeBadge => IsNativeTrophyMode
+        ? "TROPHY"
+        : IsNativeTemplateMode
+            ? "NATIVE UI"
+            : IsInteractiveMode
+                ? "INTERACTIVE"
+                : "DEBUG";
+
+    [ObservableProperty]
     public partial bool IsEditingCustom { get; set; }
 
     [ObservableProperty]
@@ -170,7 +189,17 @@ public sealed partial class ToastStudioViewModel : ObservableObject
             CustomIconUri = opt.Uri;
         }
         RefreshPreviewIcon();
+        OnPropertyChanged(nameof(PreviewMetaChip));
     }
+
+    partial void OnSelectedNativeTemplateChanged(string value)
+    {
+        RefreshPreviewFidelity();
+        OnPropertyChanged(nameof(PreviewMetaChip));
+    }
+
+    partial void OnSelectedSoundEffectChanged(string value) => OnPropertyChanged(nameof(PreviewMetaChip));
+    partial void OnChannelTypeChanged(string value) => OnPropertyChanged(nameof(PreviewMetaChip));
 
     partial void OnIsInteractiveModeChanged(bool value)
     {
@@ -224,15 +253,7 @@ public sealed partial class ToastStudioViewModel : ObservableObject
 
     partial void OnTrophyGradeChanged(string value)
     {
-        if (IsNativeTemplateMode)
-        {
-            PreviewFidelityText = _main.IsDaemonOnline
-                ? $"ps5_toastd :{_main.TcpNotifyPort} · Native ({SelectedNativeTemplate})"
-                : "Native PS5 System requires ps5_toastd.elf on :6969";
-            IsPreviewFallbackWarning = !_main.IsDaemonOnline;
-            ShowPreviewIcon = true;
-        }
-        else if (IsNativeTrophyMode) UpdateTrophyTierFromGrade();
+        if (IsNativeTrophyMode) UpdateTrophyTierFromGrade();
     }
 
     private void UpdateTrophyTierFromGrade()
@@ -240,13 +261,15 @@ public sealed partial class ToastStudioViewModel : ObservableObject
         string g = SecurityGuard.NormalizeTrophyGrade(TrophyGrade);
         HasTrophyTier = true;
         TrophyTierLabel = g.ToUpperInvariant();
-        TrophyTierBrush = g switch
+        string hex = g switch
         {
-            "platinum" => ColorHexHelper.BrushFromHex("#7DD3FC"),
-            "gold" => ColorHexHelper.BrushFromHex("#FBBF24"),
-            "silver" => ColorHexHelper.BrushFromHex("#CBD5E1"),
-            _ => ColorHexHelper.BrushFromHex("#D97736")
+            "platinum" => "#7DD3FC",
+            "gold" => "#FBBF24",
+            "silver" => "#CBD5E1",
+            _ => "#DE8242"
         };
+        TrophyTierBrush = ColorHexHelper.BrushFromHex(hex);
+        TrophyTierBgBrush = ColorHexHelper.SubtleTintFromHex(hex, 0x33);
     }
 
     partial void OnActionNameChanged(string value) => OnPropertyChanged(nameof(PreviewActionLabel));
@@ -295,6 +318,8 @@ public sealed partial class ToastStudioViewModel : ObservableObject
             IsPreviewFallbackWarning = false;
             ShowPreviewIcon = true;
         }
+        OnPropertyChanged(nameof(PreviewMetaChip));
+        OnPropertyChanged(nameof(PreviewModeBadge));
     }
 
     private void RefreshPreviewIcon()
@@ -315,19 +340,27 @@ public sealed partial class ToastStudioViewModel : ObservableObject
         string combined = $"{TitleText} {SubtitleText}";
         if (combined.Contains("Platinum", StringComparison.OrdinalIgnoreCase))
         {
-            HasTrophyTier = true; TrophyTierLabel = "PLATINUM"; TrophyTierBrush = ColorHexHelper.BrushFromHex("#7DD3FC");
+            HasTrophyTier = true; TrophyTierLabel = "PLATINUM";
+            TrophyTierBrush = ColorHexHelper.BrushFromHex("#7DD3FC");
+            TrophyTierBgBrush = ColorHexHelper.SubtleTintFromHex("#7DD3FC", 0x33);
         }
         else if (combined.Contains("Gold", StringComparison.OrdinalIgnoreCase))
         {
-            HasTrophyTier = true; TrophyTierLabel = "GOLD"; TrophyTierBrush = ColorHexHelper.BrushFromHex("#FBBF24");
+            HasTrophyTier = true; TrophyTierLabel = "GOLD";
+            TrophyTierBrush = ColorHexHelper.BrushFromHex("#FBBF24");
+            TrophyTierBgBrush = ColorHexHelper.SubtleTintFromHex("#FBBF24", 0x33);
         }
         else if (combined.Contains("Silver", StringComparison.OrdinalIgnoreCase))
         {
-            HasTrophyTier = true; TrophyTierLabel = "SILVER"; TrophyTierBrush = ColorHexHelper.BrushFromHex("#CBD5E1");
+            HasTrophyTier = true; TrophyTierLabel = "SILVER";
+            TrophyTierBrush = ColorHexHelper.BrushFromHex("#CBD5E1");
+            TrophyTierBgBrush = ColorHexHelper.SubtleTintFromHex("#CBD5E1", 0x33);
         }
         else if (combined.Contains("Bronze", StringComparison.OrdinalIgnoreCase))
         {
-            HasTrophyTier = true; TrophyTierLabel = "BRONZE"; TrophyTierBrush = ColorHexHelper.BrushFromHex("#D97736");
+            HasTrophyTier = true; TrophyTierLabel = "BRONZE";
+            TrophyTierBrush = ColorHexHelper.BrushFromHex("#DE8242");
+            TrophyTierBgBrush = ColorHexHelper.SubtleTintFromHex("#DE8242", 0x33);
         }
         else
         {
@@ -342,6 +375,9 @@ public sealed partial class ToastStudioViewModel : ObservableObject
         TitleText = item.Title;
         SubtitleText = item.Subtitle;
         IsInteractiveMode = false;
+        IsNativeTrophyMode = false;
+        IsNativeTemplateMode = false;
+        IsDebugMode = true;
         SelectedIconKey = PresetCatalog.FindIconByKey(item.IconKey).Key;
         if (!string.IsNullOrEmpty(item.IconUri))
         {
@@ -569,9 +605,16 @@ public sealed partial class ToastStudioViewModel : ObservableObject
             SavePreset();
             return;
         }
+        string cleanTitle = SecurityGuard.SanitizeText(TitleText, SecurityGuard.MaxTitleLength);
+        if (string.IsNullOrEmpty(cleanTitle))
+        {
+            _main.ShowBanner("Title required", "Enter a title before updating this preset.", InfoBarSeverity.Warning);
+            return;
+        }
+        string cleanSub = SecurityGuard.SanitizeText(SubtitleText, SecurityGuard.MaxSubtitleLength);
         Ps5IconOption opt = PresetCatalog.FindIconByKey(SelectedIconKey);
         string uri = opt.IsCustomUri ? CustomIconUri.Trim() : opt.Uri;
-        var updated = new PresetItem(PresetCatalog.CatCustom, TitleText.Trim(), SubtitleText.Trim(), opt.Key, uri, true);
+        var updated = new PresetItem(PresetCatalog.CatCustom, cleanTitle, cleanSub, opt.Key, uri, true);
         _main.PresetDeck.AddOrUpdateCustom(updated, _editingPreset);
         _editingPreset = updated;
         _main.ShowBanner("Updated preset", $"Saved changes to \"{updated.Title}\".", InfoBarSeverity.Success);
@@ -596,14 +639,31 @@ public sealed partial class ToastStudioViewModel : ObservableObject
     {
         if (item == null) return;
         SendHistoryEntry e = item.Entry;
+        string iconType = string.Equals(e.InteractiveIconType, "Url", StringComparison.OrdinalIgnoreCase) &&
+                          e.IconUri.StartsWith("file://", StringComparison.OrdinalIgnoreCase)
+            ? "Url"
+            : "Predefined";
+        string interactiveIcon = iconType == "Url"
+            ? e.IconUri
+            : PresetCatalog.FindIconByKey(e.IconKey).PredefinedName;
         await _main.DispatchToastAsync(
             e.Title, e.Subtitle, e.IconKey, e.IconUri,
-            e.IsInteractive, PresetCatalog.FindIconByKey(e.IconKey).PredefinedName,
-            "Predefined", e.ActionName, e.ActionUrl,
+            isInteractive: e.IsInteractive,
+            interactiveIcon: interactiveIcon,
+            interactiveIconType: iconType,
+            actionName: e.ActionName,
+            actionUrl: e.ActionUrl,
+            channelType: string.IsNullOrEmpty(e.ChannelType) ? "Downloads" : e.ChannelType,
             isNativeTrophy: e.IsNativeTrophy,
             trophyGrade: string.IsNullOrEmpty(e.TrophyGrade) ? "gold" : e.TrophyGrade,
             isNativeTemplate: e.IsNativeTemplate,
-            nativeTemplate: string.IsNullOrEmpty(e.NativeTemplate) ? "custom_a" : e.NativeTemplate);
+            nativeTemplate: string.IsNullOrEmpty(e.NativeTemplate) ? "custom_a" : e.NativeTemplate,
+            extraMessage: e.ExtraMessage,
+            nativeIcon: e.NativeIcon,
+            soundEffect: string.IsNullOrEmpty(e.SoundEffect) ? "default" : e.SoundEffect,
+            indicatorValue: Math.Clamp(e.IndicatorValue, 0, 100),
+            deviceType: string.IsNullOrEmpty(e.DeviceType) ? "game" : e.DeviceType,
+            batteryState: e.BatteryState);
     }
 
     [RelayCommand]

@@ -87,7 +87,7 @@ jobs:
             cp packaging/linux/ps5debugtoast.svg "${STAGE}/share/icons/hicolor/scalable/apps/ps5debugtoast.svg"
             cp packaging/linux/install-linux.sh packaging/linux/uninstall-linux.sh packaging/linux/README-LINUX.md "${STAGE}/"
             cp LICENSE THIRD_PARTY_LICENSES.txt "${STAGE}/"
-            dotnet tools/LinuxPacker/bin/Release/net10.0/LinuxPacker.dll "${STAGE}" "dist/ps5debugtoast-V1.0-${rid}.tar.gz" "ps5debugtoast-V1.0-${rid}"
+            dotnet tools/LinuxPacker/bin/Release/net10.0/LinuxPacker.dll "${STAGE}" "dist/ps5debugtoast-V1.0.1-${rid}.tar.gz" "ps5debugtoast-V1.0.1-${rid}"
           done
 
       - name: Upload built ELFs
@@ -103,8 +103,8 @@ jobs:
         with:
           name: linux-tarballs
           path: |
-            dist/ps5debugtoast-V1.0-linux-x64.tar.gz
-            dist/ps5debugtoast-V1.0-linux-arm64.tar.gz
+            dist/ps5debugtoast-V1.0.1-linux-x64.tar.gz
+            dist/ps5debugtoast-V1.0.1-linux-arm64.tar.gz
 
   linux-distro-sandboxes:
     runs-on: ubuntu-latest
@@ -148,8 +148,8 @@ jobs:
               set -euo pipefail
               eval "$DISTRO_INSTALL"
               useradd -m -s /bin/bash tester
-              su - tester -c "/verify.sh /dist/ps5debugtoast-V1.0-linux-x64.tar.gz"
-              /verify.sh /dist/ps5debugtoast-V1.0-linux-x64.tar.gz --system-only
+              su - tester -c "/verify.sh /dist/ps5debugtoast-V1.0.1-linux-x64.tar.gz"
+              /verify.sh /dist/ps5debugtoast-V1.0.1-linux-x64.tar.gz --system-only
             '
 
   linux-arm64-vm:
@@ -169,8 +169,8 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq --no-install-recommends python3 xvfb xauth desktop-file-utils fontconfig fonts-dejavu-core libx11-6 libice6 libsm6
           chmod +x packaging/linux/verify-linux-sandbox.sh
-          ./packaging/linux/verify-linux-sandbox.sh dist/ps5debugtoast-V1.0-linux-arm64.tar.gz
-          sudo ./packaging/linux/verify-linux-sandbox.sh dist/ps5debugtoast-V1.0-linux-arm64.tar.gz --system-only
+          ./packaging/linux/verify-linux-sandbox.sh dist/ps5debugtoast-V1.0.1-linux-arm64.tar.gz
+          sudo ./packaging/linux/verify-linux-sandbox.sh dist/ps5debugtoast-V1.0.1-linux-arm64.tar.gz --system-only
 
   windows-build:
     runs-on: windows-latest
@@ -187,7 +187,30 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
-      - name: Build WinUI 3 & run full solution tests
+      - name: Build WinUI 3, CLI, WinLauncher, smoke test & run solution tests
         run: |
+          $stage = 'dist/_ci_win_stage'
+          New-Item -ItemType Directory -Path "$stage/app", "$stage/cli", "$stage/payloads" -Force | Out-Null
           dotnet build PS5DebugToast.WinUI/PS5DebugToast.WinUI.csproj -c Release -p:Platform=x64
+          dotnet publish PS5DebugToast.WinUI/PS5DebugToast.WinUI.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained false -p:WindowsAppSDKSelfContained=false -o "$stage/app"
+          $required = @(
+            'App.xbf', 'MainWindow.xbf', 'PS5DebugToast.WinUI.pri',
+            'Styles\BrandResources.xbf', 'Views\ConsoleHubPage.xbf',
+            'Views\PresetDeckPage.xbf', 'Views\SequenceDirectorPage.xbf',
+            'Views\ToastStudioPage.xbf'
+          )
+          foreach ($r in $required) {
+            $p = Join-Path "$stage/app" $r
+            if (-not (Test-Path $p)) { throw "Missing WinUI publish asset: $r" }
+          }
+          if (Test-Path "$stage/app/payloads") { Remove-Item "$stage/app/payloads" -Recurse -Force }
+          dotnet publish PS5DebugToast.Cli/PS5DebugToast.Cli.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:PublishTrimmed=true -o 'dist/_ci_win_cli'
+          Copy-Item 'dist/_ci_win_cli/ps5debugtoast.exe' "$stage/cli/ps5debugtoast.exe" -Force
+          Copy-Item elf/ps5_toastd.elf, elf/ps5_toast_oneshot.elf, elf/ps5_toastd.c, elf/ps5_toast_oneshot.c "$stage/payloads/" -Force
+          Copy-Item elf/LICENSE "$stage/payloads/LICENSE-GPLv3.txt" -Force
+          powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/WinLauncher/build_launcher.ps1 -OutExe "$stage/PS5DebugToast.exe"
+          $chk = Start-Process -FilePath "$stage/PS5DebugToast.exe" -ArgumentList '--check' -Wait -PassThru -NoNewWindow
+          if ($chk.ExitCode -ne 0) { throw "CI Windows launcher --check failed ($($chk.ExitCode))" }
+          $cliChk = Start-Process -FilePath "$stage/cli/ps5debugtoast.exe" -ArgumentList '--check' -Wait -PassThru -NoNewWindow
+          if ($cliChk.ExitCode -ne 0) { throw "CI Windows CLI --check failed ($($cliChk.ExitCode))" }
           dotnet test PS5DebugToast.Tests/PS5DebugToast.Tests.csproj -c Release --verbosity normal
