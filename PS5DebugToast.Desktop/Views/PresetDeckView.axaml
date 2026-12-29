@@ -4,11 +4,12 @@
              x:Class="PS5DebugToast.Desktop.Views.PresetDeckView"
              x:DataType="vm:DesktopMainViewModel">
     <Grid RowDefinitions="Auto,Auto,*" Margin="24,18,24,18" RowSpacing="14">
-        <Grid ColumnDefinitions="*,260,Auto,Auto" ColumnSpacing="12">
+        <Grid ColumnDefinitions="*,240,Auto,Auto,Auto" ColumnSpacing="10">
             <TextBlock Text="Preset Deck" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
             <TextBox Grid.Column="1" Watermark="Filter presets..." Text="{Binding SearchText, Mode=TwoWay}" VerticalAlignment="Center" />
             <CheckBox Grid.Column="2" Content="Click to send" IsChecked="{Binding ClickToSend, Mode=TwoWay}" VerticalAlignment="Center" />
-            <Button Grid.Column="3" Classes="Chip" Content="Random" Command="{Binding FireRandomPresetCommand}" VerticalAlignment="Center" />
+            <CheckBox Grid.Column="3" Content="Native PS5 UI" IsChecked="{Binding UseNativeTrophyForPresets, Mode=TwoWay}" VerticalAlignment="Center" />
+            <Button Grid.Column="4" Classes="Chip" Content="Random" Command="{Binding FireRandomPresetCommand}" VerticalAlignment="Center" />
         </Grid>
 
         <ItemsControl Grid.Row="1" ItemsSource="{Binding Categories}">

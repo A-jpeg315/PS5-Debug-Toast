@@ -1,6 +1,7 @@
 using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
+using Avalonia.Media.Imaging;
 using Avalonia.Threading;
 using PS5DebugToast.Core;
 using PS5DebugToast.Desktop.ViewModels;
@@ -11,6 +12,7 @@ namespace PS5DebugToast.Desktop;
 public sealed partial class App : Application
 {
     internal static bool SmokeUiMode { get; set; }
+    internal static string? DumpUiDirectory { get; set; }
     internal static int SmokeUiExitCode { get; set; }
 
     public override void Initialize() => AvaloniaXamlLoader.Load(this);
@@ -19,12 +21,78 @@ public sealed partial class App : Application
     {
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
         {
-            AppSettings settings = SettingsStore.LoadSettings();
+            bool isDump = !string.IsNullOrEmpty(DumpUiDirectory);
+            AppSettings settings = isDump
+                ? new AppSettings
+                {
+                    SelectedConsoleHost = "192.0.2.10",
+                    SelectedConsoleName = "PS5-Demo",
+                    TransportMode = "auto",
+                    ElfLoaderPort = 9021,
+                    TcpNotifyPort = 6969,
+                    ClickToSend = true
+                }
+                : SettingsStore.LoadSettings();
+
             var vm = new DesktopMainViewModel(settings);
+            if (isDump)
+            {
+                vm.ApplyDemoStateForDumpUi();
+            }
+
             var mainWindow = new MainWindow(vm);
             desktop.MainWindow = mainWindow;
 
-            if (SmokeUiMode)
+            if (isDump)
+            {
+                string outDir = DumpUiDirectory!;
+                mainWindow.Opened += async (_, _) =>
+                {
+                    try
+                    {
+                        Directory.CreateDirectory(outDir);
+                        (int Tab, string File)[] captures =
+                        [
+                            (0, "linux_01_preset_deck.png"),
+                            (1, "linux_02_toast_studio.png"),
+                            (2, "linux_03_sequence_director.png"),
+                            (3, "linux_04_console_hub.png")
+                        ];
+
+                        foreach ((int tab, string file) in captures)
+                        {
+                            int t = tab;
+                            await Dispatcher.UIThread.InvokeAsync(() =>
+                            {
+                                vm.ActiveTabIndex = t;
+                                mainWindow.UpdateLayout();
+                            }, DispatcherPriority.Render);
+                            await Task.Delay(250);
+                            await Dispatcher.UIThread.InvokeAsync(() =>
+                            {
+                                mainWindow.UpdateLayout();
+                                var size = new PixelSize(1920, 1230);
+                                var dpi = new Vector(144, 144);
+                                using var rtb = new RenderTargetBitmap(size, dpi);
+                                rtb.Render(mainWindow);
+                                string fullPath = Path.Combine(outDir, file);
+                                rtb.Save(fullPath);
+                                Console.WriteLine($"OK: saved {fullPath} ({new FileInfo(fullPath).Length} B)");
+                            }, DispatcherPriority.Render);
+                        }
+
+                        SmokeUiExitCode = 0;
+                        await Dispatcher.UIThread.InvokeAsync(() => desktop.Shutdown(0));
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine($"FAIL: --dump-ui failed: {ex}");
+                        SmokeUiExitCode = 1;
+                        await Dispatcher.UIThread.InvokeAsync(() => desktop.Shutdown(1));
+                    }
+                };
+            }
+            else if (SmokeUiMode)
             {
                 mainWindow.Opened += async (_, _) =>
                 {

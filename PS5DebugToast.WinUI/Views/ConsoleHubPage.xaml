@@ -37,6 +37,10 @@
                             Command="{x:Bind ViewModel.DeployDaemonCommand}"
                             IsEnabled="{x:Bind InvertBool(ViewModel.IsBusy), Mode=OneWay}"
                             AutomationProperties.AutomationId="DeployDaemonBtn" />
+                    <Button Content="Save to Payload Mgr"
+                            Command="{x:Bind ViewModel.InstallToPayloadManagerCommand}"
+                            IsEnabled="{x:Bind InvertBool(ViewModel.IsBusy), Mode=OneWay}"
+                            AutomationProperties.AutomationId="InstallPldmgrBtn" />
                     <Button Content="Ping"
                             Command="{x:Bind ViewModel.PingDaemonCommand}"
                             IsEnabled="{x:Bind InvertBool(ViewModel.IsBusy), Mode=OneWay}"
@@ -180,7 +184,7 @@
 
             <Border Style="{StaticResource DeskPanelBorderStyle}" Padding="16">
                 <StackPanel Spacing="12">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Service health matrix" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock Text="{x:Bind ViewModel.HealthSummaryText, Mode=OneWay}"
@@ -196,6 +200,10 @@
                                 Command="{x:Bind ViewModel.SendTestOrbisCommand}"
                                 AutomationProperties.AutomationId="TestOrbisBtn" />
                         <Button Grid.Column="3"
+                                Content="Test Trophy"
+                                Command="{x:Bind ViewModel.SendTestNativeTrophyCommand}"
+                                AutomationProperties.AutomationId="TestNativeTrophyBtn" />
+                        <Button Grid.Column="4"
                                 Content="Test Interactive"
                                 Command="{x:Bind ViewModel.SendTestInteractiveCommand}"
                                 AutomationProperties.AutomationId="TestInteractiveBtn" />

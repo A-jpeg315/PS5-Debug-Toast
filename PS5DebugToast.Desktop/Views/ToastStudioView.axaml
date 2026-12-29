@@ -108,7 +108,59 @@
                         <TextBox Watermark="cxml://psnotification/tex_default_icon_trophy or file:///data/..." Text="{Binding StudioCustomUri, Mode=TwoWay}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" />
                     </StackPanel>
 
-                    <CheckBox Content="Interactive button toast (InteractiveToastTemplateB — requires ps5_toastd.elf)" IsChecked="{Binding IsInteractiveMode, Mode=TwoWay}" />
+                    <StackPanel Spacing="6">
+                        <TextBlock Text="Delivery mode" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Chip" Classes.Accent="{Binding IsDebugMode}" Content="Debug / Orbis" Command="{Binding SelectToastModeCommand}" CommandParameter="debug" />
+                            <Button Classes="Chip" Classes.Accent="{Binding IsNativeTrophyMode}" Content="Native Trophy" Command="{Binding SelectToastModeCommand}" CommandParameter="trophy" />
+                            <Button Classes="Chip" Classes.Accent="{Binding IsNativeTemplateMode}" Content="Native PS5 UI" Command="{Binding SelectToastModeCommand}" CommandParameter="native" />
+                            <Button Classes="Chip" Classes.Accent="{Binding IsInteractiveMode}" Content="Interactive Button" Command="{Binding SelectToastModeCommand}" CommandParameter="interactive" />
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding IsNativeTemplateMode}" Spacing="8">
+                        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
+                            <ItemsControl ItemsSource="{Binding NativePresets}">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <StackPanel Orientation="Horizontal" Spacing="6" />
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate x:DataType="core:NativeSystemPreset">
+                                        <Button Classes="Chip" Content="{Binding Label}"
+                                                Command="{Binding $parent[UserControl].((vm:DesktopMainViewModel)DataContext).ApplyNativePresetCommand}" CommandParameter="{Binding}" />
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </ScrollViewer>
+                        <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                            <ComboBox HorizontalAlignment="Stretch" ItemsSource="{Binding NativeTemplateKeys}" SelectedItem="{Binding SelectedNativeTemplate, Mode=TwoWay}" />
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding NativeIconKeys}" SelectedItem="{Binding SelectedNativeIcon, Mode=TwoWay}" />
+                            <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding SoundEffectKeys}" SelectedItem="{Binding SelectedSoundEffect, Mode=TwoWay}" />
+                        </Grid>
+                        <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="8">
+                            <NumericUpDown Width="138" Value="{Binding IndicatorValue, Mode=TwoWay}" Minimum="0" Maximum="100" FormatString="0'%'" />
+                            <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" ItemsSource="{Binding DeviceKeys}" SelectedItem="{Binding SelectedDeviceType, Mode=TwoWay}" />
+                            <ComboBox Grid.Column="2" HorizontalAlignment="Stretch" ItemsSource="{Binding BatteryKeys}" SelectedItem="{Binding SelectedBatteryState, Mode=TwoWay}" />
+                        </Grid>
+                        <TextBox Watermark="Extra line (Custom A / B)" Text="{Binding ExtraMessageText, Mode=TwoWay}" />
+                        <TextBlock Text="Uses safe ToastTemplateA/B with native PS5 channels &amp; icons via ps5_toastd.elf (:6969) (avoids non-DB indicator templates that can wedge ShellUI)."
+                                   FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding IsNativeTrophyMode}" Spacing="8">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <Button Classes="Chip" Content="Bronze" Command="{Binding SelectTrophyGradeCommand}" CommandParameter="bronze" />
+                            <Button Classes="Chip" Content="Silver" Command="{Binding SelectTrophyGradeCommand}" CommandParameter="silver" />
+                            <Button Classes="Chip" Content="Gold" Command="{Binding SelectTrophyGradeCommand}" CommandParameter="gold" />
+                            <Button Classes="Chip" Content="Platinum" Command="{Binding SelectTrophyGradeCommand}" CommandParameter="platinum" />
+                            <NumericUpDown Width="138" Value="{Binding TrophyProgress, Mode=TwoWay}" Minimum="0" Maximum="100" FormatString="0'%'" />
+                        </StackPanel>
+                        <TextBlock Text="Uses InteractiveToastTrophy via ps5_toastd.elf (:6969) with real PS5 trophy chime. Verified stable (12/12) on FW 14.40; experimental on other FW."
+                                   FontSize="11.5" Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+
                     <StackPanel IsVisible="{Binding IsInteractiveMode}" Spacing="8">
                         <TextBox Watermark="Action button label" Text="{Binding ActionName, Mode=TwoWay}" />
                         <TextBox Watermark="pssettings:play?function=debug_settings" Text="{Binding ActionUrl, Mode=TwoWay}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" />

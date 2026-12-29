@@ -283,24 +283,142 @@
 
                     <Rectangle Height="1" Fill="{ThemeResource DividerStrokeColorDefaultBrush}" />
 
-                    <!-- InteractiveToastTemplateB Section (ps5_toastd.elf feature) -->
+                    <!-- 3-Mode Delivery Style Selector -->
                     <StackPanel Spacing="10">
-                        <Grid ColumnDefinitions="*,Auto">
-                            <StackPanel Spacing="1">
-                                <TextBlock Text="Interactive action button" Style="{StaticResource BodyStrongTextBlockStyle}" />
-                                <TextBlock Text="Uses InteractiveToastTemplateB via ps5_toastd.elf (:6969)."
-                                           Style="{StaticResource CaptionTextBlockStyle}"
-                                           Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
-                            </StackPanel>
-                            <ToggleSwitch Grid.Column="1"
-                                          IsOn="{x:Bind ViewModel.IsInteractiveMode, Mode=TwoWay}"
-                                          MinWidth="0"
-                                          OnContent=""
-                                          OffContent=""
-                                          AutomationProperties.AutomationId="InteractiveModeToggle"
-                                          AutomationProperties.Name="Enable interactive button toast" />
-                        </Grid>
+                        <StackPanel Spacing="1">
+                            <TextBlock Text="Delivery mode" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="Choose classic Debug/Orbis, real Native Trophy popup, or Interactive button toast."
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        </StackPanel>
 
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ToggleButton Content="Debug / Orbis"
+                                          IsChecked="{x:Bind ViewModel.IsDebugMode, Mode=OneWay}"
+                                          Click="ToastMode_Click"
+                                          Tag="debug"
+                                          Padding="10,6"
+                                          CornerRadius="4"
+                                          AutomationProperties.AutomationId="ModeDebugBtn" />
+                            <ToggleButton Content="Native Trophy"
+                                          IsChecked="{x:Bind ViewModel.IsNativeTrophyMode, Mode=OneWay}"
+                                          Click="ToastMode_Click"
+                                          Tag="trophy"
+                                          Padding="10,6"
+                                          CornerRadius="4"
+                                          AutomationProperties.AutomationId="ModeNativeTrophyBtn" />
+                            <ToggleButton Content="Native PS5 UI"
+                                          IsChecked="{x:Bind ViewModel.IsNativeTemplateMode, Mode=OneWay}"
+                                          Click="ToastMode_Click"
+                                          Tag="native"
+                                          Padding="10,6"
+                                          CornerRadius="4"
+                                          AutomationProperties.AutomationId="ModeNativeTemplateBtn" />
+                            <ToggleButton Content="Interactive Button"
+                                          IsChecked="{x:Bind ViewModel.IsInteractiveMode, Mode=OneWay}"
+                                          Click="ToastMode_Click"
+                                          Tag="interactive"
+                                          Padding="10,6"
+                                          CornerRadius="4"
+                                          AutomationProperties.AutomationId="InteractiveModeToggle" />
+                        </StackPanel>
+
+                        <!-- Native PS5 System Templates (Messages, Friends, Party, Audio, Mic, Controller, Custom) -->
+                        <StackPanel Spacing="10"
+                                    Visibility="{x:Bind ViewModel.IsNativeTemplateMode, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="Quick system scenarios" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" HorizontalScrollMode="Enabled">
+                                    <ItemsRepeater ItemsSource="{x:Bind ViewModel.NativePresets}">
+                                        <ItemsRepeater.Layout>
+                                            <StackLayout Orientation="Horizontal" Spacing="6" />
+                                        </ItemsRepeater.Layout>
+                                        <ItemsRepeater.ItemTemplate>
+                                            <DataTemplate x:DataType="core:NativeSystemPreset">
+                                                <Button Content="{x:Bind Label}"
+                                                        Click="NativePreset_Click"
+                                                        Tag="{x:Bind}"
+                                                        Style="{StaticResource CompactChipButtonStyle}" />
+                                            </DataTemplate>
+                                        </ItemsRepeater.ItemTemplate>
+                                    </ItemsRepeater>
+                                </ScrollViewer>
+                            </StackPanel>
+
+                            <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
+                                <ComboBox Header="Template"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.NativeTemplateKeys}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedNativeTemplate, Mode=TwoWay}" />
+                                <ComboBox Grid.Column="1"
+                                          Header="PS5 Icon"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.NativeIconKeys}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedNativeIcon, Mode=TwoWay}" />
+                                <ComboBox Grid.Column="2"
+                                          Header="Sound"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.SoundEffectKeys}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedSoundEffect, Mode=TwoWay}" />
+                            </Grid>
+
+                            <Grid ColumnDefinitions="Auto,*,*" ColumnSpacing="10">
+                                <NumberBox Width="110"
+                                           Header="Bar / Mix %"
+                                           Minimum="0"
+                                           Maximum="100"
+                                           Value="{x:Bind ViewModel.IndicatorValue, Mode=TwoWay}"
+                                           SpinButtonPlacementMode="Compact" />
+                                <ComboBox Grid.Column="1"
+                                          Header="Device (for device)"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.DeviceKeys}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedDeviceType, Mode=TwoWay}" />
+                                <ComboBox Grid.Column="2"
+                                          Header="Battery"
+                                          HorizontalAlignment="Stretch"
+                                          ItemsSource="{x:Bind ViewModel.BatteryKeys}"
+                                          SelectedItem="{x:Bind ViewModel.SelectedBatteryState, Mode=TwoWay}" />
+                            </Grid>
+
+                            <TextBox Header="Extra line (Custom A / B)"
+                                     MaxLength="120"
+                                     Text="{x:Bind ViewModel.ExtraMessageText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="Uses safe ToastTemplateA/B with native PS5 channels &amp; icons via ps5_toastd.elf (:6969) (avoids non-DB indicator templates that can wedge ShellUI)."
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Native Trophy Options -->
+                        <StackPanel Spacing="8"
+                                    Visibility="{x:Bind ViewModel.IsNativeTrophyMode, Mode=OneWay, Converter={StaticResource BoolToVis}}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="4">
+                                    <TextBlock Text="Trophy grade" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <Button Content="Bronze" Click="TrophyGrade_Click" Tag="bronze" Style="{StaticResource CompactChipButtonStyle}" Foreground="{ThemeResource TrophyBronzeBrush}" />
+                                        <Button Content="Silver" Click="TrophyGrade_Click" Tag="silver" Style="{StaticResource CompactChipButtonStyle}" Foreground="{ThemeResource TrophySilverBrush}" />
+                                        <Button Content="Gold" Click="TrophyGrade_Click" Tag="gold" Style="{StaticResource CompactChipButtonStyle}" Foreground="{ThemeResource TrophyGoldBrush}" />
+                                        <Button Content="Platinum" Click="TrophyGrade_Click" Tag="platinum" Style="{StaticResource CompactChipButtonStyle}" Foreground="{ThemeResource TrophyPlatinumBrush}" />
+                                    </StackPanel>
+                                </StackPanel>
+                                <NumberBox Grid.Column="1"
+                                           Width="110"
+                                           Header="Progress %"
+                                           Minimum="0"
+                                           Maximum="100"
+                                           Value="{x:Bind ViewModel.TrophyProgress, Mode=TwoWay}"
+                                           SpinButtonPlacementMode="Compact"
+                                           AutomationProperties.AutomationId="TrophyProgressBox" />
+                            </Grid>
+                            <TextBlock Text="Uses InteractiveToastTrophy via ps5_toastd.elf (:6969) with real PS5 trophy chime. Verified stable (12/12) on FW 14.40; experimental on other firmwares."
+                                       Style="{StaticResource CaptionTextBlockStyle}"
+                                       Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                                       TextWrapping="Wrap" />
+                        </StackPanel>
+
+                        <!-- Interactive Button Options -->
                         <StackPanel Spacing="10"
                                     Visibility="{x:Bind ViewModel.IsInteractiveMode, Mode=OneWay, Converter={StaticResource BoolToVis}}">
                             <Grid ColumnDefinitions="*,1.5*" ColumnSpacing="10">

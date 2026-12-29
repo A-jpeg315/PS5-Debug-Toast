@@ -176,6 +176,12 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         new("elfldr", "Direct ELF :9021"),
         new("ps5upload", "PS5Upload Bridge")
     ];
+    public ObservableCollection<NativeSystemPreset> NativePresets { get; } = new(PresetCatalog.NativeSystemPresets);
+    public string[] NativeTemplateKeys { get; } = SecurityGuard.AllowedNativeTemplates;
+    public string[] NativeIconKeys { get; } = PresetCatalog.ConfirmedPredefinedIcons;
+    public string[] SoundEffectKeys { get; } = ["default", "none", "trophy", "platinum"];
+    public string[] DeviceKeys { get; } = ["game", "psmove"];
+    public string[] BatteryKeys { get; } = ["", "low", "empty"];
 
     public string DaemonElfSummary { get; } = PayloadLocator.TryLoadDaemonElf() is { } info
         ? $"ps5_toastd.elf · {info.SizeFormatted} · SHA-256: {info.ShortSha256}..."
@@ -191,6 +197,7 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string EngineUrl { get; set; }
     [ObservableProperty] public partial bool AllowLanEngine { get; set; }
     [ObservableProperty] public partial bool ClickToSend { get; set; }
+    [ObservableProperty] public partial bool UseNativeTrophyForPresets { get; set; }
     [ObservableProperty] public partial string ConnectionBadge { get; set; } = "Not probed";
     [ObservableProperty] public partial string HealthSummary { get; set; } = "Run Re-Probe to inspect console services.";
     [ObservableProperty] public partial string DaemonBadge { get; set; } = "Unknown";
@@ -212,6 +219,19 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial string StudioIconKey { get; set; } = "trophy";
     [ObservableProperty] public partial string StudioCustomUri { get; set; } = string.Empty;
     [ObservableProperty] public partial bool IsInteractiveMode { get; set; }
+    [ObservableProperty] public partial bool IsNativeTrophyMode { get; set; }
+    [ObservableProperty] public partial bool IsNativeTemplateMode { get; set; }
+    [ObservableProperty] public partial bool IsDebugMode { get; set; } = true;
+    [ObservableProperty] public partial string SelectedNativeTemplate { get; set; } = "message";
+    [ObservableProperty] public partial string SelectedNativeIcon { get; set; } = "messages";
+    [ObservableProperty] public partial string SelectedNativeChannel { get; set; } = "Messages";
+    [ObservableProperty] public partial string SelectedSoundEffect { get; set; } = "default";
+    [ObservableProperty] public partial double IndicatorValue { get; set; } = 75;
+    [ObservableProperty] public partial string SelectedDeviceType { get; set; } = "game";
+    [ObservableProperty] public partial string SelectedBatteryState { get; set; } = string.Empty;
+    [ObservableProperty] public partial string ExtraMessageText { get; set; } = string.Empty;
+    [ObservableProperty] public partial string TrophyGrade { get; set; } = "platinum";
+    [ObservableProperty] public partial double TrophyProgress { get; set; } = 100;
     [ObservableProperty] public partial string ActionName { get; set; } = "Open Debug Settings";
     [ObservableProperty] public partial string ActionUrl { get; set; } = "pssettings:play?function=debug_settings";
     [ObservableProperty] public partial string PreviewFidelityBadge { get; set; } = "Auto · Native cxml:// Icons";
@@ -242,6 +262,7 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         EngineUrl = settings.EngineUrl;
         AllowLanEngine = settings.AllowLanEngine;
         ClickToSend = settings.ClickToSend;
+        UseNativeTrophyForPresets = settings.UseNativeTrophyForPresets;
 
         _customPresets.AddRange(SettingsStore.LoadCustomPresets());
         foreach (SendHistoryEntry h in SettingsStore.LoadHistory()) History.Add(h);
@@ -282,10 +303,32 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     partial void OnEngineUrlChanged(string value) { PersistSettings(); }
     partial void OnAllowLanEngineChanged(bool value) { PersistSettings(); }
     partial void OnClickToSendChanged(bool value) { PersistSettings(); }
+    partial void OnUseNativeTrophyForPresetsChanged(bool value) { PersistSettings(); }
+    partial void OnIsDebugModeChanged(bool value)
+    {
+        if (value) { IsNativeTrophyMode = false; IsNativeTemplateMode = false; IsInteractiveMode = false; }
+    }
+    partial void OnIsNativeTrophyModeChanged(bool value)
+    {
+        if (value) { IsDebugMode = false; IsNativeTemplateMode = false; IsInteractiveMode = false; StudioIconKey = "trophy"; }
+        else if (!IsInteractiveMode && !IsNativeTemplateMode) { IsDebugMode = true; }
+    }
+    partial void OnIsNativeTemplateModeChanged(bool value)
+    {
+        if (value) { IsDebugMode = false; IsNativeTrophyMode = false; IsInteractiveMode = false; }
+        else if (!IsInteractiveMode && !IsNativeTrophyMode) { IsDebugMode = true; }
+    }
+    partial void OnIsInteractiveModeChanged(bool value)
+    {
+        if (value) { IsDebugMode = false; IsNativeTrophyMode = false; IsNativeTemplateMode = false; }
+        else if (!IsNativeTrophyMode && !IsNativeTemplateMode) { IsDebugMode = true; }
+    }
+
+    public bool SuppressPersistence { get; set; }
 
     public void PersistSettings()
     {
-        if (_isInitializing) return;
+        if (_isInitializing || SuppressPersistence) return;
         if (SecurityGuard.ValidateConsoleHost(SelectedHost, out string clean, out _)) Settings.SelectedConsoleHost = clean;
         Settings.SelectedConsoleName = SelectedConsoleName;
         Settings.TransportMode = TransportMode;
@@ -294,6 +337,7 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         Settings.EngineUrl = EngineUrl;
         Settings.AllowLanEngine = AllowLanEngine;
         Settings.ClickToSend = ClickToSend;
+        Settings.UseNativeTrophyForPresets = UseNativeTrophyForPresets;
         SettingsStore.SaveSettings(Settings);
     }
 
@@ -335,7 +379,34 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         LoadIntoStudio(card.Item);
         if (ClickToSend)
         {
-            await DispatchAsync(card.Title, card.Subtitle, card.Item.IconKey, card.Item.IconUri).ConfigureAwait(false);
+            bool asNativeTrophy = UseNativeTrophyForPresets &&
+                (string.Equals(card.Item.Category, PresetCatalog.CatFakeTrophies, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(card.Item.IconKey, "trophy", StringComparison.OrdinalIgnoreCase));
+            NativePresetMapping? nativeMap = UseNativeTrophyForPresets && !asNativeTrophy
+                ? PresetCatalog.TryMapPresetToNative(card.Item)
+                : null;
+            if (asNativeTrophy)
+            {
+                await DispatchAsync(card.Title, card.Subtitle, card.Item.IconKey, card.Item.IconUri,
+                    isNativeTrophy: true,
+                    trophyGrade: SecurityGuard.InferTrophyGradeFromText(card.Title, card.Subtitle),
+                    trophyProgress: 100).ConfigureAwait(false);
+            }
+            else if (nativeMap != null)
+            {
+                await DispatchAsync(card.Title, card.Subtitle, card.Item.IconKey, card.Item.IconUri,
+                    isNativeTemplate: true,
+                    nativeTemplate: nativeMap.Template,
+                    nativeIcon: nativeMap.Icon,
+                    channelType: nativeMap.Channel,
+                    indicatorValue: nativeMap.Value,
+                    deviceType: nativeMap.Device,
+                    batteryState: nativeMap.Battery).ConfigureAwait(false);
+            }
+            else
+            {
+                await DispatchAsync(card.Title, card.Subtitle, card.Item.IconKey, card.Item.IconUri).ConfigureAwait(false);
+            }
         }
         else
         {
@@ -371,18 +442,70 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     public void InsertToken(string token) => StudioSubtitle = (StudioSubtitle + " " + token).Trim();
 
     [RelayCommand]
+    public void SelectToastMode(string mode)
+    {
+        switch (mode)
+        {
+            case "trophy": IsInteractiveMode = false; IsNativeTemplateMode = false; IsNativeTrophyMode = true; IsDebugMode = false; break;
+            case "native": IsInteractiveMode = false; IsNativeTrophyMode = false; IsNativeTemplateMode = true; IsDebugMode = false; break;
+            case "interactive": IsNativeTrophyMode = false; IsNativeTemplateMode = false; IsInteractiveMode = true; IsDebugMode = false; break;
+            default: IsNativeTrophyMode = false; IsNativeTemplateMode = false; IsInteractiveMode = false; IsDebugMode = true; break;
+        }
+    }
+
+    [RelayCommand]
+    public void ApplyNativePreset(NativeSystemPreset? preset)
+    {
+        if (preset == null) return;
+        SelectToastMode("native");
+        SelectedNativeTemplate = preset.Template;
+        SelectedNativeIcon = preset.Icon;
+        SelectedNativeChannel = preset.Channel;
+        StudioTitle = preset.Title;
+        StudioSubtitle = preset.Subtitle;
+        IndicatorValue = preset.Value;
+        SelectedDeviceType = preset.Device;
+        SelectedBatteryState = preset.Battery;
+    }
+
+    [RelayCommand]
+    public void SelectTrophyGrade(string grade) => TrophyGrade = SecurityGuard.NormalizeTrophyGrade(grade);
+
+    [RelayCommand]
     public void ApplyTrophyTier(string tier)
     {
-        StudioTitle = "You have earned a trophy!";
         StudioIconKey = "trophy";
         StudioCustomUri = PresetCatalog.UriTrophy;
-        StudioSubtitle = tier switch
+        TrophyGrade = SecurityGuard.NormalizeTrophyGrade(tier);
+        if (IsNativeTrophyMode)
         {
-            "Platinum" => "Platinum - Legend Status (Ultra Rare 0.1%)",
-            "Gold" => "Gold - Clean Execution (4.2%)",
-            "Silver" => "Silver - Getting There (18.4%)",
-            _ => "Bronze - First Step (84.2%)"
-        };
+            StudioTitle = tier switch
+            {
+                "Platinum" => "Legend Status",
+                "Gold" => "Clean Execution",
+                "Silver" => "Getting There",
+                _ => "First Step"
+            };
+            StudioSubtitle = "PS5 Debug Toast";
+            TrophyProgress = tier switch
+            {
+                "Platinum" => 100,
+                "Gold" => 85,
+                "Silver" => 50,
+                _ => 25
+            };
+        }
+        else
+        {
+            StudioTitle = "You have earned a trophy!";
+            StudioSubtitle = tier switch
+            {
+                "Platinum" => "Platinum - Legend Status (Ultra Rare 0.1%)",
+                "Gold" => "Gold - Clean Execution (4.2%)",
+                "Silver" => "Silver - Getting There (18.4%)",
+                _ => "Bronze - First Step (84.2%)"
+            };
+        }
     }
 
     [RelayCommand]
@@ -392,7 +515,12 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         string uri = StudioIconKey == "custom" ? StudioCustomUri : opt.Uri;
         await DispatchAsync(
             StudioTitle, StudioSubtitle, StudioIconKey, uri,
-            IsInteractiveMode, opt.PredefinedName, "Predefined", ActionName, ActionUrl).ConfigureAwait(false);
+            IsInteractiveMode, opt.PredefinedName, "Predefined", ActionName, ActionUrl,
+            IsNativeTrophyMode, TrophyGrade, (int)Math.Clamp(Math.Round(TrophyProgress), 0, 100),
+            IsNativeTemplateMode, SelectedNativeTemplate, ExtraMessageText, SelectedNativeIcon,
+            SelectedNativeChannel, SelectedSoundEffect,
+            (int)Math.Clamp(Math.Round(IndicatorValue), 0, 100),
+            SelectedDeviceType, SelectedBatteryState).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -415,7 +543,10 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         if (entry == null) return;
         await DispatchAsync(
             entry.Title, entry.Subtitle, entry.IconKey, entry.IconUri,
-            entry.IsInteractive, "download", "Predefined", entry.ActionName, entry.ActionUrl).ConfigureAwait(false);
+            entry.IsInteractive, "download", "Predefined", entry.ActionName, entry.ActionUrl,
+            entry.IsNativeTrophy, string.IsNullOrEmpty(entry.TrophyGrade) ? "gold" : entry.TrophyGrade,
+            isNativeTemplate: entry.IsNativeTemplate,
+            nativeTemplate: string.IsNullOrEmpty(entry.NativeTemplate) ? "custom_a" : entry.NativeTemplate).ConfigureAwait(false);
     }
 
     [RelayCommand]
@@ -574,6 +705,90 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     }
 
     [RelayCommand]
+    public async Task InstallToPayloadManagerAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            ToastResult res = await Ps5ToastDaemonClient
+                .InstallToPayloadManagerAsync(SelectedHost, Ps5ToastDaemonClient.DefaultPayloadManagerPort)
+                .ConfigureAwait(false);
+            Dispatcher.UIThread.Post(() =>
+            {
+                StatusBannerText = res.Ok ? res.RawBody : res.Err;
+                Log(res.Ok ? $"PLDMGR OK {res.RawBody}" : $"PLDMGR FAIL {res.Err}");
+            });
+            await ProbeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            Dispatcher.UIThread.Post(() => IsBusy = false);
+        }
+    }
+
+    public void ApplyDemoStateForDumpUi()
+    {
+        SuppressPersistence = true;
+        SelectedHost = "192.0.2.10";
+        SelectedConsoleName = "PS5-Demo";
+        ConnectionBadge = "Daemon v1.0.0 (:6969)";
+        DaemonBadge = "Live v1.0.0";
+        PreviewFidelityBadge = "Daemon :6969 · Native + Interactive";
+        HealthSummary = "Daemon v1.0.0 live · Native icons + Interactive buttons";
+        StatusBannerText = "Connected to PS5-Demo (192.0.2.10) · Offline preview mode";
+
+        HealthServices.Clear();
+        HealthServices.Add(new ServiceProbeResult("daemon", "ps5_toastd / Notify", "TCP :6969", true, 11, "ps5_toastd v1.0.0 · Native + Interactive"));
+        HealthServices.Add(new ServiceProbeResult("elf_p", "ELF Loader (Primary)", "TCP :9021", true, 6, "Ready for deploy & one-shot cxml:// icons"));
+        HealthServices.Add(new ServiceProbeResult("elf_a", "ELF Loader (Alt)", "TCP :9020", false, 0, "Closed"));
+        HealthServices.Add(new ServiceProbeResult("ddp", "PS5 DDP Discovery", "UDP :9302", true, 0, "Awake · FW 14.40"));
+        HealthServices.Add(new ServiceProbeResult("pld", "Payload Manager", "TCP :8084", true, 5, "Autoload storage available"));
+        HealthServices.Add(new ServiceProbeResult("ftp", "PS5 FTP Server", "TCP :2121", false, 0, "Closed"));
+        HealthServices.Add(new ServiceProbeResult("bridge", "PS5Upload Bridge", "HTTP :19113", false, 0, "Not running (optional)"));
+
+        History.Clear();
+        History.Add(new SendHistoryEntry
+        {
+            Timestamp = "12:04:18",
+            ConsoleHost = "192.0.2.10",
+            Transport = "Daemon:6969 (Native Trophy · platinum)",
+            LatencyMs = 40,
+            Ok = true,
+            Title = "Touch Grass",
+            Subtitle = "PS5 Debug Toast",
+            IconKey = "trophy",
+            IconUri = PresetCatalog.UriTrophy,
+            IsNativeTrophy = true,
+            TrophyGrade = "platinum"
+        });
+        History.Add(new SendHistoryEntry
+        {
+            Timestamp = "12:02:55",
+            ConsoleHost = "192.0.2.10",
+            Transport = "Daemon:6969 (Interactive)",
+            LatencyMs = 38,
+            Ok = true,
+            Title = "Open Debug Settings",
+            Subtitle = "Press button to jump directly",
+            IconKey = "system",
+            IconUri = PresetCatalog.UriSystem,
+            IsInteractive = true,
+            ActionName = "Open Debug Settings",
+            ActionUrl = "pssettings:play?function=debug_settings"
+        });
+
+        SelectToastMode("trophy");
+        TrophyGrade = "platinum";
+        TrophyProgress = 100;
+        StudioTitle = "Touch Grass";
+        StudioSubtitle = "PS5 Debug Toast";
+        StudioIconKey = "trophy";
+        StudioCustomUri = PresetCatalog.UriTrophy;
+        Log("Demo preview state loaded (no network requests performed).");
+    }
+
+    [RelayCommand]
     public async Task PingDaemonAsync()
     {
         if (IsBusy) return;
@@ -655,6 +870,11 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         DispatchAsync("You have earned a trophy!", "PS5 Debug Toast V1.0 · Native cxml:// test", "trophy", PresetCatalog.UriTrophy);
 
     [RelayCommand]
+    public Task SendTestNativeTrophyAsync() =>
+        DispatchAsync("Touch Grass", "PS5 Debug Toast V1.0", "trophy", PresetCatalog.UriTrophy,
+            isNativeTrophy: true, trophyGrade: "platinum", trophyProgress: 100);
+
+    [RelayCommand]
     public Task SendTestInteractiveAsync() =>
         DispatchAsync("ps5_toastd Interactive Test", "Press button to open PS5 Debug Settings", "system", PresetCatalog.UriSystem,
             true, "system", "Predefined", "Open Debug Settings", "pssettings:play?function=debug_settings");
@@ -715,7 +935,12 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     private async Task DispatchAsync(
         string title, string subtitle, string iconKey, string iconUri,
         bool isInteractive = false, string interactiveIcon = "download", string interactiveIconType = "Predefined",
-        string actionName = "", string actionUrl = "", CancellationToken ct = default)
+        string actionName = "", string actionUrl = "",
+        bool isNativeTrophy = false, string trophyGrade = "gold", int trophyProgress = 100,
+        bool isNativeTemplate = false, string nativeTemplate = "custom_a", string extraMessage = "",
+        string nativeIcon = "", string channelType = "SystemFeedback", string soundEffect = "default",
+        int indicatorValue = 75, string deviceType = "game", string batteryState = "",
+        CancellationToken ct = default)
     {
         ToastResult res = await ToastRouter.SendAsync(new ToastRequestOptions
         {
@@ -733,7 +958,19 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
             InteractiveIcon = interactiveIcon,
             InteractiveIconType = interactiveIconType,
             ActionName = actionName,
-            ActionUrl = actionUrl
+            ActionUrl = actionUrl,
+            ChannelType = channelType,
+            IsNativeTrophy = isNativeTrophy,
+            TrophyGrade = trophyGrade,
+            TrophyProgress = trophyProgress,
+            IsNativeTemplate = isNativeTemplate,
+            NativeTemplate = nativeTemplate,
+            ExtraMessage = extraMessage,
+            NativeIcon = nativeIcon,
+            SoundEffect = soundEffect,
+            IndicatorValue = indicatorValue,
+            DeviceType = deviceType,
+            BatteryState = batteryState
         }, ct).ConfigureAwait(false);
 
         Dispatcher.UIThread.Post(() =>
@@ -755,6 +992,10 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
                 IconKey = iconKey,
                 IconUri = iconUri,
                 IsInteractive = isInteractive,
+                IsNativeTrophy = isNativeTrophy,
+                TrophyGrade = isNativeTrophy ? SecurityGuard.NormalizeTrophyGrade(trophyGrade) : string.Empty,
+                IsNativeTemplate = isNativeTemplate,
+                NativeTemplate = isNativeTemplate ? SecurityGuard.NormalizeNativeTemplate(nativeTemplate) : string.Empty,
                 ActionName = actionName,
                 ActionUrl = actionUrl,
                 Detail = res.Ok ? res.IconWarning : res.Err

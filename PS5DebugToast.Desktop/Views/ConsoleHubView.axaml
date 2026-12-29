@@ -20,6 +20,7 @@
                             <TextBlock Text="{Binding DaemonBadge}" FontSize="11.5" FontFamily="{StaticResource MonoFontFamily}" />
                         </Border>
                         <Button Classes="Accent" Content="Deploy to PS5" Command="{Binding DeployDaemonCommand}" IsEnabled="{Binding !IsBusy}" />
+                        <Button Classes="Chip" Content="Save to Payload Mgr" Command="{Binding InstallToPayloadManagerCommand}" IsEnabled="{Binding !IsBusy}" />
                         <Button Classes="Chip" Content="Ping" Command="{Binding PingDaemonCommand}" IsEnabled="{Binding !IsBusy}" />
                         <Button Classes="Chip" Content="Stop" Command="{Binding StopDaemonCommand}" IsEnabled="{Binding !IsBusy}" />
                     </StackPanel>
@@ -81,14 +82,15 @@
             <!-- 7-Service Health Matrix -->
             <Border Classes="DeskPanel" Padding="16">
                 <StackPanel Spacing="10">
-                    <Grid ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="8">
+                    <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="8">
                         <StackPanel Spacing="2">
                             <TextBlock Text="Service health matrix" FontSize="14" FontWeight="SemiBold" />
                             <TextBlock Text="{Binding HealthSummary}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
                         </StackPanel>
                         <Button Grid.Column="1" Classes="Chip" Content="Re-Probe" Command="{Binding ProbeCommand}" />
                         <Button Grid.Column="2" Classes="Chip" Content="Test Orbis" Command="{Binding SendTestOrbisCommand}" />
-                        <Button Grid.Column="3" Classes="Chip" Content="Test Interactive" Command="{Binding SendTestInteractiveCommand}" />
+                        <Button Grid.Column="3" Classes="Chip" Content="Test Trophy" Command="{Binding SendTestNativeTrophyCommand}" />
+                        <Button Grid.Column="4" Classes="Chip" Content="Test Interactive" Command="{Binding SendTestInteractiveCommand}" />
                     </Grid>
                     <ItemsControl ItemsSource="{Binding HealthServices}">
                         <ItemsControl.ItemTemplate>

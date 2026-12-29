@@ -179,4 +179,134 @@ public sealed class MockDaemonAndRouterTests
         Assert.Equal($"ELF:{elfPort}", res.TransportUsed);
         await elfTask;
     }
+
+    [Fact]
+    public async Task InstallToPayloadManagerAsync_UploadsRawElf_WithNewAndReplaceModes()
+    {
+        byte[] expectedElf = PayloadLocator.LoadDaemonElf().Bytes;
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        int port = ((IPEndPoint)server.LocalEndpoint).Port;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        var seenRequests = new List<string>();
+        var seenMarkers = new List<string>();
+        var uploadedBodies = new List<byte[]>();
+        var uploadedContentTypes = new List<string>();
+
+        Task serverTask = Task.Run(async () =>
+        {
+            for (int i = 0; i < 6; i++)
+            {
+                using TcpClient cli = await server.AcceptTcpClientAsync(cts.Token);
+                using NetworkStream ns = cli.GetStream();
+
+                // Read HTTP headers up to \r\n\r\n
+                using var headerMs = new MemoryStream();
+                byte[] one = new byte[1];
+                int state = 0;
+                while (headerMs.Length < 16384)
+                {
+                    int n = await ns.ReadAsync(one, cts.Token);
+                    if (n == 0) break;
+                    byte b = one[0];
+                    headerMs.WriteByte(b);
+                    state = (state, b) switch
+                    {
+                        (0, (byte)'\r') => 1,
+                        (1, (byte)'\n') => 2,
+                        (2, (byte)'\r') => 3,
+                        (3, (byte)'\n') => 4,
+                        (_, (byte)'\r') => 1,
+                        _ => 0
+                    };
+                    if (state == 4) break;
+                }
+
+                string headerText = Encoding.ASCII.GetString(headerMs.ToArray());
+                string[] lines = headerText.Split("\r\n", StringSplitOptions.RemoveEmptyEntries);
+                string requestLine = lines.Length > 0 ? lines[0] : string.Empty;
+                seenRequests.Add(requestLine);
+
+                int contentLength = 0;
+                string contentType = string.Empty;
+                string marker = string.Empty;
+                foreach (string h in lines.Skip(1))
+                {
+                    if (h.StartsWith("Content-Length:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        if (!int.TryParse(h["Content-Length:".Length..].Trim(), out contentLength))
+                            contentLength = 0;
+                    }
+                    else if (h.StartsWith("Content-Type:", StringComparison.OrdinalIgnoreCase))
+                        contentType = h["Content-Type:".Length..].Trim();
+                    else if (h.StartsWith("X-PLDMGR-Request:", StringComparison.OrdinalIgnoreCase))
+                        marker = h["X-PLDMGR-Request:".Length..].Trim();
+                }
+                seenMarkers.Add(marker);
+
+                byte[] body = new byte[contentLength];
+                int read = 0;
+                while (read < contentLength)
+                {
+                    int n = await ns.ReadAsync(body.AsMemory(read, contentLength - read), cts.Token);
+                    if (n == 0) break;
+                    read += n;
+                }
+
+                string respBody;
+                if (requestLine.StartsWith("GET /manage:check", StringComparison.Ordinal))
+                {
+                    bool exists = i >= 3;
+                    respBody = exists ? "{\"existing\":true,\"folder_exists\":true}" : "{\"existing\":false,\"file_exists\":false}";
+                }
+                else if (requestLine.StartsWith("POST /manage:upload", StringComparison.Ordinal))
+                {
+                    uploadedContentTypes.Add(contentType);
+                    uploadedBodies.Add(body);
+                    respBody = "{\"ok\":true}";
+                }
+                else if (requestLine.StartsWith("GET /list_payloads", StringComparison.Ordinal))
+                {
+                    respBody = "{\"items\":[{\"kind\":\"local\",\"filename\":\"ps5_toastd.elf\"}]}";
+                }
+                else
+                {
+                    respBody = "{\"ok\":false}";
+                }
+
+                byte[] respBytes = Encoding.UTF8.GetBytes(respBody);
+                string httpResp =
+                    $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {respBytes.Length}\r\nConnection: close\r\n\r\n";
+                await ns.WriteAsync(Encoding.ASCII.GetBytes(httpResp), cts.Token);
+                await ns.WriteAsync(respBytes, cts.Token);
+                await ns.FlushAsync(cts.Token);
+            }
+        }, cts.Token);
+
+        ToastResult first = await Ps5ToastDaemonClient.InstallToPayloadManagerAsync("127.0.0.1", port, cts.Token);
+        ToastResult second = await Ps5ToastDaemonClient.InstallToPayloadManagerAsync("127.0.0.1", port, cts.Token);
+        await serverTask;
+
+        Assert.True(first.Ok, first.Err);
+        Assert.Contains("mode=new", first.RawBody);
+        Assert.Contains("verified", first.RawBody);
+
+        Assert.True(second.Ok, second.Err);
+        Assert.Contains("mode=replace", second.RawBody);
+        Assert.Contains("verified", second.RawBody);
+
+        Assert.Equal(6, seenRequests.Count);
+        Assert.StartsWith("GET /manage:check?filename=ps5_toastd.elf", seenRequests[0]);
+        Assert.StartsWith("POST /manage:upload?filename=ps5_toastd.elf&mode=new", seenRequests[1]);
+        Assert.StartsWith("GET /list_payloads", seenRequests[2]);
+        Assert.StartsWith("GET /manage:check?filename=ps5_toastd.elf", seenRequests[3]);
+        Assert.StartsWith("POST /manage:upload?filename=ps5_toastd.elf&mode=replace", seenRequests[4]);
+        Assert.StartsWith("GET /list_payloads", seenRequests[5]);
+
+        Assert.All(seenMarkers, m => Assert.Equal("1", m));
+        Assert.All(uploadedContentTypes, ct => Assert.Equal("application/octet-stream", ct));
+        Assert.Equal(expectedElf, uploadedBodies[0]);
+        Assert.Equal(expectedElf, uploadedBodies[1]);
+    }
 }

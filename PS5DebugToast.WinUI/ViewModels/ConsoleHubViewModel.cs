@@ -116,6 +116,38 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public async Task InstallToPayloadManagerAsync()
+    {
+        if (IsBusy) return;
+        IsBusy = true;
+        try
+        {
+            ToastResult res = await Ps5ToastDaemonClient
+                .InstallToPayloadManagerAsync(_main.SelectedHost, Ps5ToastDaemonClient.DefaultPayloadManagerPort)
+                .ConfigureAwait(false);
+
+            _main.Enqueue(() =>
+            {
+                if (res.Ok)
+                {
+                    _main.Log($"PLDMGR OK [{res.TransportUsed}] {res.LatencyMs}ms — {res.RawBody}");
+                    _main.ShowBanner("Saved to Payload Manager", res.RawBody, InfoBarSeverity.Success);
+                }
+                else
+                {
+                    _main.Log($"PLDMGR FAIL — {res.Err}");
+                    _main.ShowBanner("Payload Manager upload failed", res.Err, InfoBarSeverity.Error);
+                }
+            });
+            await _main.ProbeAsync().ConfigureAwait(false);
+        }
+        finally
+        {
+            _main.Enqueue(() => IsBusy = false);
+        }
+    }
+
+    [RelayCommand]
     public async Task PingDaemonAsync()
     {
         if (IsBusy) return;
@@ -219,6 +251,19 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
             $"PS5 Debug Toast V1.0 · Native cxml:// test ({_main.SelectedHost})",
             "trophy",
             PresetCatalog.UriTrophy);
+    }
+
+    [RelayCommand]
+    public async Task SendTestNativeTrophyAsync()
+    {
+        await _main.DispatchToastAsync(
+            "Touch Grass",
+            "PS5 Debug Toast V1.0",
+            "trophy",
+            PresetCatalog.UriTrophy,
+            isNativeTrophy: true,
+            trophyGrade: "platinum",
+            trophyProgress: 100);
     }
 
     [RelayCommand]

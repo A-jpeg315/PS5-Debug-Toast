@@ -2,6 +2,23 @@
 
 All notable changes to PS5 Debug Toast are documented in this file.
 
+## [V1.0.1] - 2026-12-29
+
+### Added
+- **Native PS5 Trophy Popups (`InteractiveToastTrophy`)** with embedded `128×128` Bronze / Silver / Gold / Platinum PNG icons (`trophy_v2_<grade>.png`) and authentic PS5 trophy / platinum sound effects (`psfx_trophy_toast`, `psfx_platinum_trophy_toast`), accessible via Toast Studio, Preset Deck (**Native PS5 UI** toggle), and CLI (`--send-trophy`).
+- **10 Overlay-Safe Native PS5 UI Scenarios** (`message`, `friend_request`, `friend_online`, `party`, `volume`, `mix`, `device`, `icon_only`, `custom_a`, `custom_b`) routed through crash-free `ToastTemplateA/B` with confirmed `Predefined` icons and native channels (`--send-native`).
+- **Payload Manager v0.6.6 (`:8084`) Integration:**
+  - New `InstallToPayloadManagerAsync()` client (`GET /manage:check` → `POST /manage:upload?mode=new|replace` → `GET /list_payloads`) and CLI command `--install-pldmgr [--pldmgr-port 8084]`.
+  - New **Save to Payload Mgr** button in both WinUI 3 and Linux Avalonia **Console & Daemon** views.
+  - **Deploy to PS5** now automatically stores `ps5_toastd.elf` in Payload Manager when `:8084` is reachable.
+- **Linux Avalonia Desktop `--dump-ui <dir>`** offline screenshot mode for visual verification without contacting a console.
+
+### Fixed
+- **Fixed `SceShellUI` `NPXS40011` (`rnps-notification-overlay`) wedge:** removed non-DB indicator templates (`DeviceConnectionIndicator`, `VolumeIndicator`, `MixSliderIndicator`, `IconOnlyToast`) and PSN-hydration social templates from `sceNotificationSend(isLogged=true)`.
+- **Matched upstream `RecompTrophy` / `ShadowMountPlus` notification metadata:** removed non-standard `updatedDateTime`, 30-second `expirationDateTime`, `iconSize`, and `pstc:browse` action fields; hardened `/user/data/ps5toast` icon staging (`0777` dir / `0666` PNG).
+- **Linux Avalonia layout polish:** widened `NumericUpDown` spinners (`100%` in Toast Studio, `2.5s` in Sequence Director) and sequence preset selector to eliminate text clipping.
+- Expanded `HOST_JSON_TEST` and xUnit suite (`61/61` passing) with overlay-safety regression guards and mock Payload Manager v0.6.6 `new`/`replace` byte-for-byte upload verification.
+
 ## [V1.0] - 2026-12-29
 
 ### Added

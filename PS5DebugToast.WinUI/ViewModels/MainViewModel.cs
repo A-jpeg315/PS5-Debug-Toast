@@ -334,6 +334,17 @@ public sealed partial class MainViewModel : ObservableObject
         string? actionName = null,
         string? actionUrl = null,
         string channelType = "Downloads",
+        bool isNativeTrophy = false,
+        string trophyGrade = "gold",
+        int trophyProgress = 100,
+        bool isNativeTemplate = false,
+        string nativeTemplate = "custom_a",
+        string extraMessage = "",
+        string nativeIcon = "",
+        string soundEffect = "default",
+        int indicatorValue = 75,
+        string deviceType = "game",
+        string batteryState = "",
         CancellationToken ct = default)
     {
         var opts = new ToastRequestOptions
@@ -353,7 +364,18 @@ public sealed partial class MainViewModel : ObservableObject
             InteractiveIconType = interactiveIconType,
             ActionName = actionName ?? string.Empty,
             ActionUrl = actionUrl ?? string.Empty,
-            ChannelType = channelType
+            ChannelType = channelType,
+            IsNativeTrophy = isNativeTrophy,
+            TrophyGrade = trophyGrade,
+            TrophyProgress = trophyProgress,
+            IsNativeTemplate = isNativeTemplate,
+            NativeTemplate = nativeTemplate,
+            ExtraMessage = extraMessage,
+            NativeIcon = nativeIcon,
+            SoundEffect = soundEffect,
+            IndicatorValue = indicatorValue,
+            DeviceType = deviceType,
+            BatteryState = batteryState
         };
 
         ToastResult res = await ToastRouter.SendAsync(opts, ct).ConfigureAwait(false);
@@ -371,6 +393,10 @@ public sealed partial class MainViewModel : ObservableObject
             IconUri = iconUri ?? string.Empty,
             Detail = res.Ok ? (string.IsNullOrEmpty(res.IconWarning) ? "Delivered" : res.IconWarning) : res.Err,
             IsInteractive = isInteractive,
+            IsNativeTrophy = isNativeTrophy,
+            TrophyGrade = isNativeTrophy ? SecurityGuard.NormalizeTrophyGrade(trophyGrade) : string.Empty,
+            IsNativeTemplate = isNativeTemplate,
+            NativeTemplate = isNativeTemplate ? SecurityGuard.NormalizeNativeTemplate(nativeTemplate) : string.Empty,
             ActionName = actionName ?? string.Empty,
             ActionUrl = actionUrl ?? string.Empty
         };

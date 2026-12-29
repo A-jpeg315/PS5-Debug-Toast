@@ -43,6 +43,30 @@ public sealed partial class ToastStudioPage : UserControl
         }
     }
 
+    private void ToastMode_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string mode)
+        {
+            ViewModel.SelectToastMode(mode);
+        }
+    }
+
+    private void TrophyGrade_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is string grade)
+        {
+            ViewModel.SelectTrophyGrade(grade);
+        }
+    }
+
+    private void NativePreset_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement fe && fe.Tag is NativeSystemPreset preset)
+        {
+            ViewModel.ApplyNativePreset(preset);
+        }
+    }
+
     private void TokenChip_Click(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement fe && fe.Tag is string tok)

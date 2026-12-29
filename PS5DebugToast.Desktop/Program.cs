@@ -19,15 +19,16 @@ internal static class Program
                     Usage:
                       ps5debugtoast-desktop              Launch GUI
                       ps5debugtoast-desktop --check      Verify core guards, sidecar ELFs & catalogs
-                      ps5debugtoast-desktop --smoke-ui   Open window, cycle all 4 tabs & exit (CI/sandbox check)
-                      ps5debugtoast-desktop --version    Print version
-                      ps5debugtoast-desktop --help       Show this help
+                      ps5debugtoast-desktop --smoke-ui        Open window, cycle all 4 tabs & exit (CI/sandbox check)
+                      ps5debugtoast-desktop --dump-ui <dir>   Render offline demo screenshots of all 4 tabs & exit
+                      ps5debugtoast-desktop --version         Print version
+                      ps5debugtoast-desktop --help            Show this help
                     """);
                 return 0;
             }
             if (cmd is "--version" or "-v")
             {
-                Console.WriteLine("ps5debugtoast-desktop 1.0.0 (ps5_toastd 1.0.0)");
+                Console.WriteLine("ps5debugtoast-desktop 1.0.1 (ps5_toastd 1.0.1)");
                 return 0;
             }
             if (cmd == "--check")
@@ -36,17 +37,27 @@ internal static class Program
             }
         }
 
-        string[] filtered = args
-            .Where(a => !string.Equals(a, "--smoke-ui", StringComparison.OrdinalIgnoreCase))
-            .ToArray();
-        if (filtered.Length != args.Length)
+        var filteredList = new List<string>();
+        for (int i = 0; i < args.Length; i++)
         {
-            App.SmokeUiMode = true;
-            App.SmokeUiExitCode = 1;
+            if (string.Equals(args[i], "--smoke-ui", StringComparison.OrdinalIgnoreCase))
+            {
+                App.SmokeUiMode = true;
+                App.SmokeUiExitCode = 1;
+            }
+            else if (string.Equals(args[i], "--dump-ui", StringComparison.OrdinalIgnoreCase) && i + 1 < args.Length)
+            {
+                App.DumpUiDirectory = args[++i];
+                App.SmokeUiExitCode = 1;
+            }
+            else
+            {
+                filteredList.Add(args[i]);
+            }
         }
 
-        BuildAvaloniaApp().StartWithClassicDesktopLifetime(filtered);
-        return App.SmokeUiMode ? App.SmokeUiExitCode : 0;
+        BuildAvaloniaApp().StartWithClassicDesktopLifetime(filteredList.ToArray());
+        return (App.SmokeUiMode || !string.IsNullOrEmpty(App.DumpUiDirectory)) ? App.SmokeUiExitCode : 0;
     }
 
     public static AppBuilder BuildAvaloniaApp()

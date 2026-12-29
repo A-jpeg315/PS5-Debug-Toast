@@ -29,6 +29,7 @@ public sealed class AppSettings
     public string EngineUrl { get; set; } = "http://127.0.0.1:19113";
     public bool AllowLanEngine { get; set; }
     public bool ClickToSend { get; set; } = true;
+    public bool UseNativeTrophyForPresets { get; set; }
     public List<SavedConsoleEntry> SavedConsoles { get; set; } = [];
     public List<string> FavoriteKeys { get; set; } = [];
 }
@@ -46,6 +47,10 @@ public sealed class SendHistoryEntry
     public string IconUri { get; set; } = string.Empty;
     public string Detail { get; set; } = string.Empty;
     public bool IsInteractive { get; set; }
+    public bool IsNativeTrophy { get; set; }
+    public string TrophyGrade { get; set; } = string.Empty;
+    public bool IsNativeTemplate { get; set; }
+    public string NativeTemplate { get; set; } = string.Empty;
     public string ActionName { get; set; } = string.Empty;
     public string ActionUrl { get; set; } = string.Empty;
 }
@@ -182,6 +187,7 @@ public static class SettingsStore
                 fallback.EngineUrl = normEngine;
             }
             fallback.ClickToSend = parsed.ClickToSend;
+            fallback.UseNativeTrophyForPresets = parsed.UseNativeTrophyForPresets;
 
             if (parsed.SavedConsoles != null)
             {
@@ -390,6 +396,10 @@ public static class SettingsStore
                     IconUri = cleanIcon,
                     Detail = SecurityGuard.SanitizeText(h.Detail, 200),
                     IsInteractive = h.IsInteractive,
+                    IsNativeTrophy = h.IsNativeTrophy,
+                    TrophyGrade = h.IsNativeTrophy ? SecurityGuard.NormalizeTrophyGrade(h.TrophyGrade) : string.Empty,
+                    IsNativeTemplate = h.IsNativeTemplate,
+                    NativeTemplate = h.IsNativeTemplate ? SecurityGuard.NormalizeNativeTemplate(h.NativeTemplate) : string.Empty,
                     ActionName = SecurityGuard.SanitizeText(h.ActionName, SecurityGuard.MaxActionNameLength),
                     ActionUrl = cleanAction
                 });

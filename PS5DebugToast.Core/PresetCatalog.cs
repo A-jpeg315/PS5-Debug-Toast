@@ -59,6 +59,53 @@ public sealed class InteractivePreset
     }
 }
 
+public sealed class NativeSystemPreset
+{
+    public string Label { get; }
+    public string Template { get; }
+    public string Title { get; }
+    public string Subtitle { get; }
+    public string Icon { get; }
+    public string Channel { get; }
+    public int Value { get; }
+    public string Device { get; }
+    public string Battery { get; }
+
+    public NativeSystemPreset(
+        string label,
+        string template,
+        string title,
+        string subtitle,
+        string icon,
+        string channel = "SystemFeedback",
+        int value = 75,
+        string device = "game",
+        string battery = "")
+    {
+        Label = label;
+        Template = template;
+        Title = title;
+        Subtitle = subtitle;
+        Icon = icon;
+        Channel = channel;
+        Value = value;
+        Device = device;
+        Battery = battery;
+    }
+
+    public override string ToString() => Label;
+}
+
+public sealed class NativePresetMapping
+{
+    public string Template { get; init; } = "custom_a";
+    public string Icon { get; init; } = "system";
+    public string Channel { get; init; } = "SystemFeedback";
+    public int Value { get; init; } = 75;
+    public string Device { get; init; } = "game";
+    public string Battery { get; init; } = string.Empty;
+}
+
 public sealed class SequenceStep
 {
     public string Title { get; set; } = string.Empty;
@@ -186,6 +233,69 @@ public static class PresetCatalog
         new("Game Hub (Custom)", "Open Game Hub", "psgamehub:main?titleId=PPSA01234", "download", "\uE7FC", "gamepad-2"),
         new("Launch Title (Custom)", "Launch Game", "psgm:play?id=PPSA01234", "download", "\uE768", "play")
     ];
+
+    public static readonly string[] ConfirmedPredefinedIcons =
+    [
+        "system", "messages", "people", "ps_user", "headset",
+        "mic", "mic_mute_status", "sound_speaking",
+        "sound_level_game_up_party_down", "sound_level_party_up_game_down",
+        "download", "photo_storing_done", "share_play", "share_screen",
+        "community", "family", "ps4", "trophies",
+        "error_message_caution", "no_operation_allowed", "notification_off",
+        "voice_command", "users_guide_helpful_info", "localasset_system_software_default"
+    ];
+
+    public static readonly NativeSystemPreset[] NativeSystemPresets =
+    [
+        new("PSN Message",          "message",        "Hey, hop on?",                  "xX_ProGamer_Xx",       "messages",             "Messages"),
+        new("Friend Request",       "friend_request", "CoolFriend99",                  "Wants to become friends", "people",            "FriendRequest"),
+        new("Friend Online",        "friend_online",  "Your friend just came online.", "BestMate_PS5",         "ps_user",              "WhenFriendsGoOnline"),
+        new("Party Invite",         "party",          "Invited you to a party.",       "SquadLeader",          "headset",              "Party"),
+        new("Volume 75%",           "volume",         "Volume",                        "",                     "sound_speaking",       "SystemFeedback", 75),
+        new("Audio Mix 50/50",      "mix",            "Audio Balance",                 "",                     "sound_level_game_up_party_down", "SystemFeedback", 50),
+        new("Mic Muted",            "icon_only",      "Mic Muted",                     "",                     "mic_mute_status",      "SystemFeedback"),
+        new("Mic Active",           "icon_only",      "Mic Active",                    "",                     "mic",                  "SystemFeedback"),
+        new("Headset Connected",    "custom_a",       "Wireless Headset connected",    "Pulse 3D Audio",       "headset",              "SystemFeedback"),
+        new("DualSense Low Bat",    "device",         "Controller",                    "",                     "system",               "SystemFeedback", 15, "game", "low"),
+        new("DualSense Empty",      "device",         "Controller",                    "",                     "system",               "SystemFeedback", 0,  "game", "empty"),
+        new("Screenshot Saved",     "icon_only",      "Screenshot",                    "",                     "photo_storing_done",   "SystemFeedback"),
+        new("Alerts Off",           "icon_only",      "Notifications Off",             "",                     "notification_off",     "SystemFeedback"),
+        new("Action Blocked",       "icon_only",      "Blocked",                       "",                     "no_operation_allowed", "SystemFeedback")
+    ];
+
+    public static NativePresetMapping? TryMapPresetToNative(PresetItem item)
+    {
+        string text = $"{item.Title} {item.Subtitle}".ToLowerInvariant();
+        if (item.IconKey == "message") return new NativePresetMapping { Template = "message", Icon = "messages", Channel = "Messages" };
+        if (item.IconKey == "friend") return new NativePresetMapping { Template = "friend_request", Icon = "people", Channel = "FriendRequest" };
+        if (item.IconKey == "party") return new NativePresetMapping { Template = "party", Icon = "headset", Channel = "Party" };
+        if (item.IconKey == "mic")
+        {
+            return new NativePresetMapping
+            {
+                Template = "custom_a",
+                Icon = text.Contains("mut") ? "mic_mute_status" : "mic",
+                Channel = "SystemFeedback"
+            };
+        }
+        if (item.IconKey == "headset") return new NativePresetMapping { Template = "custom_a", Icon = "headset", Channel = "SystemFeedback" };
+        if (text.Contains("battery") || text.Contains("dualsense") || text.Contains("controller"))
+        {
+            return new NativePresetMapping
+            {
+                Template = "device",
+                Icon = "system",
+                Channel = "SystemFeedback",
+                Device = "game",
+                Battery = text.Contains("empty") || text.Contains("dead") ? "empty" : "low"
+            };
+        }
+        if (item.IconKey == "capture") return new NativePresetMapping { Template = "custom_a", Icon = "photo_storing_done", Channel = "SystemFeedback" };
+        if (item.IconKey == "ban") return new NativePresetMapping { Template = "custom_a", Icon = "error_message_caution", Channel = "SystemError" };
+        if (item.IconKey == "download") return new NativePresetMapping { Template = "custom_a", Icon = "download", Channel = "Downloads" };
+        if (item.IconKey == "system") return new NativePresetMapping { Template = "custom_a", Icon = "system", Channel = "SystemFeedback" };
+        return null;
+    }
 
     public static Ps5IconOption FindIconByKey(string? key)
     {

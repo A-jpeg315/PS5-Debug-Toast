@@ -39,6 +39,16 @@
                               AutomationProperties.AutomationId="ClickToSendToggle"
                               AutomationProperties.Name="Send immediately when clicking a preset" />
 
+                <ToggleSwitch IsOn="{x:Bind ViewModel.UseNativeTrophyForPresets, Mode=TwoWay}"
+                              OnContent="Native PS5 UI"
+                              OffContent="Debug / Orbis"
+                              MinWidth="0"
+                              Margin="2,0,2,0"
+                              VerticalAlignment="Center"
+                              ToolTipService.ToolTip="Use real PS5 ShellUI templates (Trophies, Messages, Friends, Party, Audio, Mic, Controller) via ps5_toastd :6969"
+                              AutomationProperties.AutomationId="NativeTrophyToggle"
+                              AutomationProperties.Name="Use native PS5 UI templates for presets" />
+
                 <Button Command="{x:Bind ViewModel.FireRandomCommand}"
                         ToolTipService.ToolTip="Send a random preset from current view"
                         AutomationProperties.AutomationId="RandomPresetBtn"

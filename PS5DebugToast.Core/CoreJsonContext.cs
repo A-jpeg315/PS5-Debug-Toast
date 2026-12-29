@@ -25,6 +25,33 @@ public sealed class DaemonInteractiveRequest
     public bool IsLogged { get; set; } = true;
 }
 
+public sealed class DaemonTrophyRequest
+{
+    public string Cmd { get; set; } = "trophy";
+    public string Message { get; set; } = string.Empty;
+    public string SubMessage { get; set; } = string.Empty;
+    public string Grade { get; set; } = "bronze";
+    public int Progress { get; set; } = 100;
+    public string? IconUrl { get; set; }
+    public bool IsLogged { get; set; } = true;
+}
+
+public sealed class DaemonNativeRequest
+{
+    public string Cmd { get; set; } = "native";
+    public string Template { get; set; } = "custom_a";
+    public string Message { get; set; } = string.Empty;
+    public string SubMessage { get; set; } = string.Empty;
+    public string ExtraMessage { get; set; } = string.Empty;
+    public string Icon { get; set; } = string.Empty;
+    public string ChannelType { get; set; } = "SystemFeedback";
+    public string SoundEffect { get; set; } = "default";
+    public int Value { get; set; } = 50;
+    public string Device { get; set; } = "game";
+    public string Battery { get; set; } = string.Empty;
+    public bool IsLogged { get; set; } = true;
+}
+
 public sealed class BridgeToastRequest
 {
     public string Addr { get; set; } = string.Empty;
@@ -58,6 +85,8 @@ public sealed class SequenceDto
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
 [JsonSerializable(typeof(DaemonToastRequest))]
 [JsonSerializable(typeof(DaemonInteractiveRequest))]
+[JsonSerializable(typeof(DaemonTrophyRequest))]
+[JsonSerializable(typeof(DaemonNativeRequest))]
 [JsonSerializable(typeof(BridgeToastRequest))]
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(List<SavedConsoleEntry>))]

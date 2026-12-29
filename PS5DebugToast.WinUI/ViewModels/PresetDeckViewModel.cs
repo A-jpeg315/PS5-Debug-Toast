@@ -25,6 +25,9 @@ public sealed partial class PresetDeckViewModel : ObservableObject
     public partial bool ClickToSend { get; set; }
 
     [ObservableProperty]
+    public partial bool UseNativeTrophyForPresets { get; set; }
+
+    [ObservableProperty]
     public partial int TotalPresetCount { get; set; }
 
     [ObservableProperty]
@@ -44,6 +47,7 @@ public sealed partial class PresetDeckViewModel : ObservableObject
         _main = main;
         _customPresets = SettingsStore.LoadCustomPresets();
         ClickToSend = main.Settings.ClickToSend;
+        UseNativeTrophyForPresets = main.Settings.UseNativeTrophyForPresets;
 
         foreach (string cat in PresetCatalog.Categories)
         {
@@ -67,6 +71,12 @@ public sealed partial class PresetDeckViewModel : ObservableObject
     partial void OnClickToSendChanged(bool value)
     {
         _main.Settings.ClickToSend = value;
+        SettingsStore.SaveSettings(_main.Settings);
+    }
+
+    partial void OnUseNativeTrophyForPresetsChanged(bool value)
+    {
+        _main.Settings.UseNativeTrophyForPresets = value;
         SettingsStore.SaveSettings(_main.Settings);
     }
 
@@ -210,7 +220,34 @@ public sealed partial class PresetDeckViewModel : ObservableObject
         _main.Studio.LoadFromPreset(card.Item);
         if (ClickToSend)
         {
-            await _main.DispatchToastAsync(card.Title, card.Subtitle, card.IconKey, card.IconUri);
+            bool asNativeTrophy = UseNativeTrophyForPresets &&
+                (string.Equals(card.Item.Category, PresetCatalog.CatFakeTrophies, StringComparison.OrdinalIgnoreCase) ||
+                 string.Equals(card.IconKey, "trophy", StringComparison.OrdinalIgnoreCase));
+            NativePresetMapping? nativeMap = UseNativeTrophyForPresets && !asNativeTrophy
+                ? PresetCatalog.TryMapPresetToNative(card.Item)
+                : null;
+
+            if (asNativeTrophy)
+            {
+                string grade = SecurityGuard.InferTrophyGradeFromText(card.Title, card.Subtitle);
+                await _main.DispatchToastAsync(card.Title, card.Subtitle, card.IconKey, card.IconUri,
+                    isNativeTrophy: true, trophyGrade: grade, trophyProgress: 100);
+            }
+            else if (nativeMap != null)
+            {
+                await _main.DispatchToastAsync(card.Title, card.Subtitle, card.IconKey, card.IconUri,
+                    channelType: nativeMap.Channel,
+                    isNativeTemplate: true,
+                    nativeTemplate: nativeMap.Template,
+                    nativeIcon: nativeMap.Icon,
+                    indicatorValue: nativeMap.Value,
+                    deviceType: nativeMap.Device,
+                    batteryState: nativeMap.Battery);
+            }
+            else
+            {
+                await _main.DispatchToastAsync(card.Title, card.Subtitle, card.IconKey, card.IconUri);
+            }
         }
         else
         {

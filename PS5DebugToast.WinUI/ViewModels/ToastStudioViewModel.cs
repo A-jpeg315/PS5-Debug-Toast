@@ -16,6 +16,12 @@ public sealed partial class ToastStudioViewModel : ObservableObject
     public ObservableCollection<IconTileVm> IconTiles { get; } = [];
     public ObservableCollection<HistoryItemVm> History { get; } = [];
     public ObservableCollection<InteractivePreset> InteractiveTemplates { get; } = new(PresetCatalog.InteractivePresets);
+    public ObservableCollection<NativeSystemPreset> NativePresets { get; } = new(PresetCatalog.NativeSystemPresets);
+    public string[] NativeTemplateKeys { get; } = SecurityGuard.AllowedNativeTemplates;
+    public string[] NativeIconKeys { get; } = PresetCatalog.ConfirmedPredefinedIcons;
+    public string[] SoundEffectKeys { get; } = ["default", "none", "trophy", "platinum"];
+    public string[] DeviceKeys { get; } = ["game", "psmove"];
+    public string[] BatteryKeys { get; } = ["", "low", "empty"];
     public string[] DynamicTokens { get; } = ["{time}", "{date}", "{console}", "{ip}", "{rand100}", "{fps}"];
 
     [ObservableProperty]
@@ -35,6 +41,42 @@ public sealed partial class ToastStudioViewModel : ObservableObject
 
     [ObservableProperty]
     public partial bool IsInteractiveMode { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsNativeTrophyMode { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsDebugMode { get; set; } = true;
+
+    [ObservableProperty]
+    public partial bool IsNativeTemplateMode { get; set; }
+
+    [ObservableProperty]
+    public partial string SelectedNativeTemplate { get; set; } = "message";
+
+    [ObservableProperty]
+    public partial string SelectedNativeIcon { get; set; } = "messages";
+
+    [ObservableProperty]
+    public partial string SelectedSoundEffect { get; set; } = "default";
+
+    [ObservableProperty]
+    public partial double IndicatorValue { get; set; } = 75;
+
+    [ObservableProperty]
+    public partial string SelectedDeviceType { get; set; } = "game";
+
+    [ObservableProperty]
+    public partial string SelectedBatteryState { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string ExtraMessageText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial string TrophyGrade { get; set; } = "platinum";
+
+    [ObservableProperty]
+    public partial double TrophyProgress { get; set; } = 100;
 
     [ObservableProperty]
     public partial string ActionName { get; set; } = "Open Debug Settings";
@@ -132,15 +174,102 @@ public sealed partial class ToastStudioViewModel : ObservableObject
 
     partial void OnIsInteractiveModeChanged(bool value)
     {
+        if (value)
+        {
+            IsNativeTrophyMode = false;
+            IsNativeTemplateMode = false;
+            IsDebugMode = false;
+        }
+        else if (!IsNativeTrophyMode && !IsNativeTemplateMode)
+        {
+            IsDebugMode = true;
+        }
         OnPropertyChanged(nameof(PreviewActionLabel));
         RefreshPreviewFidelity();
+    }
+
+    partial void OnIsNativeTrophyModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsInteractiveMode = false;
+            IsNativeTemplateMode = false;
+            IsDebugMode = false;
+            SelectedIconKey = "trophy";
+            HasTrophyTier = true;
+            UpdateTrophyTierFromGrade();
+        }
+        else if (!IsInteractiveMode && !IsNativeTemplateMode)
+        {
+            IsDebugMode = true;
+        }
+        RefreshPreviewFidelity();
+    }
+
+    partial void OnIsNativeTemplateModeChanged(bool value)
+    {
+        if (value)
+        {
+            IsInteractiveMode = false;
+            IsNativeTrophyMode = false;
+            IsDebugMode = false;
+            HasTrophyTier = false;
+        }
+        else if (!IsInteractiveMode && !IsNativeTrophyMode)
+        {
+            IsDebugMode = true;
+        }
+        RefreshPreviewFidelity();
+    }
+
+    partial void OnTrophyGradeChanged(string value)
+    {
+        if (IsNativeTemplateMode)
+        {
+            PreviewFidelityText = _main.IsDaemonOnline
+                ? $"ps5_toastd :{_main.TcpNotifyPort} · Native ({SelectedNativeTemplate})"
+                : "Native PS5 System requires ps5_toastd.elf on :6969";
+            IsPreviewFallbackWarning = !_main.IsDaemonOnline;
+            ShowPreviewIcon = true;
+        }
+        else if (IsNativeTrophyMode) UpdateTrophyTierFromGrade();
+    }
+
+    private void UpdateTrophyTierFromGrade()
+    {
+        string g = SecurityGuard.NormalizeTrophyGrade(TrophyGrade);
+        HasTrophyTier = true;
+        TrophyTierLabel = g.ToUpperInvariant();
+        TrophyTierBrush = g switch
+        {
+            "platinum" => ColorHexHelper.BrushFromHex("#7DD3FC"),
+            "gold" => ColorHexHelper.BrushFromHex("#FBBF24"),
+            "silver" => ColorHexHelper.BrushFromHex("#CBD5E1"),
+            _ => ColorHexHelper.BrushFromHex("#D97736")
+        };
     }
 
     partial void OnActionNameChanged(string value) => OnPropertyChanged(nameof(PreviewActionLabel));
 
     public void RefreshPreviewFidelity()
     {
-        if (IsInteractiveMode)
+        if (IsNativeTemplateMode)
+        {
+            PreviewFidelityText = _main.IsDaemonOnline
+                ? $"ps5_toastd :{_main.TcpNotifyPort} · Native ({SelectedNativeTemplate})"
+                : "Native PS5 System requires ps5_toastd.elf on :6969";
+            IsPreviewFallbackWarning = !_main.IsDaemonOnline;
+            ShowPreviewIcon = true;
+        }
+        else if (IsNativeTrophyMode)
+        {
+            PreviewFidelityText = _main.IsDaemonOnline
+                ? $"ps5_toastd :{_main.TcpNotifyPort} · Native Trophy (FW 14.40 verified)"
+                : "Native Trophy requires ps5_toastd.elf on :6969";
+            IsPreviewFallbackWarning = !_main.IsDaemonOnline;
+            ShowPreviewIcon = true;
+        }
+        else if (IsInteractiveMode)
         {
             PreviewFidelityText = _main.IsDaemonOnline
                 ? $"ps5_toastd :{_main.TcpNotifyPort} · Interactive Button"
@@ -156,7 +285,7 @@ public sealed partial class ToastStudioViewModel : ObservableObject
         }
         else if (_main.IsDaemonOnline)
         {
-            PreviewFidelityText = $"ps5_toastd :{_main.TcpNotifyPort} · Native Icons";
+            PreviewFidelityText = $"ps5_toastd :{_main.TcpNotifyPort} · Debug / Orbis";
             IsPreviewFallbackWarning = false;
             ShowPreviewIcon = true;
         }
@@ -233,18 +362,106 @@ public sealed partial class ToastStudioViewModel : ObservableObject
     }
 
     [RelayCommand]
+    public void SelectToastMode(string mode)
+    {
+        switch (mode)
+        {
+            case "trophy":
+                IsInteractiveMode = false;
+                IsNativeTemplateMode = false;
+                IsNativeTrophyMode = true;
+                IsDebugMode = false;
+                break;
+            case "native":
+                IsInteractiveMode = false;
+                IsNativeTrophyMode = false;
+                IsNativeTemplateMode = true;
+                IsDebugMode = false;
+                break;
+            case "interactive":
+                IsNativeTrophyMode = false;
+                IsNativeTemplateMode = false;
+                IsInteractiveMode = true;
+                IsDebugMode = false;
+                break;
+            default:
+                IsNativeTrophyMode = false;
+                IsNativeTemplateMode = false;
+                IsInteractiveMode = false;
+                IsDebugMode = true;
+                break;
+        }
+    }
+
+    [RelayCommand]
+    public void ApplyNativePreset(NativeSystemPreset? preset)
+    {
+        if (preset == null) return;
+        SelectToastMode("native");
+        SelectedNativeTemplate = preset.Template;
+        SelectedNativeIcon = preset.Icon;
+        ChannelType = preset.Channel;
+        TitleText = preset.Title;
+        SubtitleText = preset.Subtitle;
+        IndicatorValue = preset.Value;
+        SelectedDeviceType = preset.Device;
+        SelectedBatteryState = preset.Battery;
+        RefreshPreviewFidelity();
+    }
+
+    [RelayCommand]
+    public void SelectTrophyGrade(string grade)
+    {
+        TrophyGrade = SecurityGuard.NormalizeTrophyGrade(grade);
+    }
+
+    [RelayCommand]
     public void FillTrophyTier(string tier)
     {
         SelectedIconKey = "trophy";
-        IsInteractiveMode = false;
-        TitleText = "You have earned a trophy!";
-        SubtitleText = tier switch
+        TrophyGrade = SecurityGuard.NormalizeTrophyGrade(tier);
+        if (IsInteractiveMode)
         {
-            "Bronze" => "Bronze - First Blood (Common 88.4%)",
-            "Silver" => "Silver - Unstoppable Streak (14.2%)",
-            "Gold" => "Gold - Clutch Play of the Night (3.1%)",
-            _ => "Platinum - Touch Grass (Ultra Rare 0.01%)"
-        };
+            IsInteractiveMode = false;
+            IsDebugMode = !IsNativeTrophyMode;
+        }
+        if (IsNativeTemplateMode)
+        {
+            PreviewFidelityText = _main.IsDaemonOnline
+                ? $"ps5_toastd :{_main.TcpNotifyPort} · Native ({SelectedNativeTemplate})"
+                : "Native PS5 System requires ps5_toastd.elf on :6969";
+            IsPreviewFallbackWarning = !_main.IsDaemonOnline;
+            ShowPreviewIcon = true;
+        }
+        else if (IsNativeTrophyMode)
+        {
+            TitleText = tier switch
+            {
+                "Bronze" => "First Blood",
+                "Silver" => "Unstoppable Streak",
+                "Gold" => "Clutch Play of the Night",
+                _ => "Touch Grass"
+            };
+            SubtitleText = "PS5 Debug Toast";
+            TrophyProgress = tier switch
+            {
+                "Bronze" => 25,
+                "Silver" => 50,
+                "Gold" => 85,
+                _ => 100
+            };
+        }
+        else
+        {
+            TitleText = "You have earned a trophy!";
+            SubtitleText = tier switch
+            {
+                "Bronze" => "Bronze - First Blood (Common 88.4%)",
+                "Silver" => "Silver - Unstoppable Streak (14.2%)",
+                "Gold" => "Gold - Clutch Play of the Night (3.1%)",
+                _ => "Platinum - Touch Grass (Ultra Rare 0.01%)"
+            };
+        }
     }
 
     [RelayCommand]
@@ -279,7 +496,9 @@ public sealed partial class ToastStudioViewModel : ObservableObject
     {
         if (IsSending) return;
         string cleanTitle = SecurityGuard.SanitizeText(TitleText, SecurityGuard.MaxTitleLength);
-        if (string.IsNullOrEmpty(cleanTitle))
+        bool titleOptional = IsNativeTemplateMode &&
+            SelectedNativeTemplate is "volume" or "mix" or "device" or "icon_only";
+        if (string.IsNullOrEmpty(cleanTitle) && !titleOptional)
         {
             _main.ShowBanner("Title required", "Enter a notification title before sending.", InfoBarSeverity.Warning);
             return;
@@ -307,7 +526,18 @@ public sealed partial class ToastStudioViewModel : ObservableObject
                 interactiveIconType,
                 ActionName,
                 ActionUrl,
-                ChannelType);
+                ChannelType,
+                IsNativeTrophyMode,
+                TrophyGrade,
+                (int)Math.Clamp(Math.Round(TrophyProgress), 0, 100),
+                IsNativeTemplateMode,
+                SelectedNativeTemplate,
+                ExtraMessageText,
+                SelectedNativeIcon,
+                SelectedSoundEffect,
+                (int)Math.Clamp(Math.Round(IndicatorValue), 0, 100),
+                SelectedDeviceType,
+                SelectedBatteryState);
         }
         finally
         {
@@ -355,6 +585,9 @@ public sealed partial class ToastStudioViewModel : ObservableObject
         TitleText = string.Empty;
         SubtitleText = string.Empty;
         IsInteractiveMode = false;
+        IsNativeTrophyMode = false;
+        IsNativeTemplateMode = false;
+        IsDebugMode = true;
         SelectedIconKey = "default";
     }
 
@@ -366,7 +599,11 @@ public sealed partial class ToastStudioViewModel : ObservableObject
         await _main.DispatchToastAsync(
             e.Title, e.Subtitle, e.IconKey, e.IconUri,
             e.IsInteractive, PresetCatalog.FindIconByKey(e.IconKey).PredefinedName,
-            "Predefined", e.ActionName, e.ActionUrl);
+            "Predefined", e.ActionName, e.ActionUrl,
+            isNativeTrophy: e.IsNativeTrophy,
+            trophyGrade: string.IsNullOrEmpty(e.TrophyGrade) ? "gold" : e.TrophyGrade,
+            isNativeTemplate: e.IsNativeTemplate,
+            nativeTemplate: string.IsNullOrEmpty(e.NativeTemplate) ? "custom_a" : e.NativeTemplate);
     }
 
     [RelayCommand]

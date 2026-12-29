@@ -15,6 +15,8 @@ public sealed class ToastResult
     public string TransportUsed { get; set; } = string.Empty;
     public bool SupportsNativeIcon { get; set; }
     public bool IsInteractive { get; set; }
+    public bool IsNativeTrophy { get; set; }
+    public bool IsNativeTemplate { get; set; }
     public int LatencyMs { get; set; }
     public string IconWarning { get; set; } = string.Empty;
 }
@@ -40,6 +42,22 @@ public sealed class ToastRequestOptions
     public string ActionUrl { get; set; } = string.Empty;
     public string ChannelType { get; set; } = "Downloads";
     public bool IsLogged { get; set; } = true;
+
+    // Native Trophy popup options (InteractiveToastTrophy via ps5_toastd daemon)
+    public bool IsNativeTrophy { get; set; }
+    public string TrophyGrade { get; set; } = "gold";
+    public int TrophyProgress { get; set; } = 100;
+    public string? TrophyIconUrl { get; set; }
+
+    // Native PS5 ShellUI template options (Messages, Friends, Party, Volume, Mix, Device, IconOnly, Custom A/B)
+    public bool IsNativeTemplate { get; set; }
+    public string NativeTemplate { get; set; } = "message";
+    public string ExtraMessage { get; set; } = string.Empty;
+    public string NativeIcon { get; set; } = string.Empty;
+    public string SoundEffect { get; set; } = "default";
+    public int IndicatorValue { get; set; } = 75;
+    public string DeviceType { get; set; } = "game";
+    public string BatteryState { get; set; } = string.Empty;
 }
 
 public static class ToastRouter
@@ -64,8 +82,11 @@ public static class ToastRouter
         string expandedTitle = SecurityGuard.ExpandDynamicTokens(opts.Title, opts.ConsoleName, cleanHost);
         string expandedSub = SecurityGuard.ExpandDynamicTokens(opts.Subtitle, opts.ConsoleName, cleanHost);
 
+        // Native indicator/icon-only templates may omit Title, so validate only when required
         string cleanTitle = SecurityGuard.SanitizeText(expandedTitle, SecurityGuard.MaxTitleLength);
-        if (string.IsNullOrEmpty(cleanTitle))
+        bool titleOptional = opts.IsNativeTemplate &&
+            SecurityGuard.NormalizeNativeTemplate(opts.NativeTemplate) is "volume" or "mix" or "device" or "icon_only";
+        if (string.IsNullOrEmpty(cleanTitle) && !titleOptional)
         {
             return new ToastResult { Ok = false, TransportUsed = "Validation", Err = "Title is required." };
         }
@@ -80,6 +101,44 @@ public static class ToastRouter
         int notifyPort = opts.TcpNotifyPort > 0 ? opts.TcpNotifyPort : 6969;
         if (!SecurityGuard.ValidatePort(elfPort, out err)) return new ToastResult { Ok = false, Err = err };
         if (!SecurityGuard.ValidatePort(notifyPort, out err)) return new ToastResult { Ok = false, Err = err };
+
+        if (opts.IsNativeTemplate)
+        {
+            string cleanExtra = SecurityGuard.SanitizeText(
+                SecurityGuard.ExpandDynamicTokens(opts.ExtraMessage, opts.ConsoleName, cleanHost),
+                SecurityGuard.MaxSubtitleLength);
+            return await Ps5ToastDaemonClient.SendNativeTemplateAsync(
+                cleanHost, notifyPort,
+                SecurityGuard.NormalizeNativeTemplate(opts.NativeTemplate),
+                cleanTitle, cleanSub, cleanExtra,
+                opts.NativeIcon, opts.ChannelType, opts.SoundEffect,
+                opts.IndicatorValue, opts.DeviceType, opts.BatteryState,
+                opts.IsLogged, ct).ConfigureAwait(false);
+        }
+
+        if (opts.IsNativeTrophy)
+        {
+            string cleanIconUrl = string.Empty;
+            if (!string.IsNullOrWhiteSpace(opts.TrophyIconUrl))
+            {
+                if (!SecurityGuard.ValidateIconUri(opts.TrophyIconUrl, out cleanIconUrl, out err))
+                {
+                    return new ToastResult
+                    {
+                        Ok = false,
+                        TransportUsed = "Validation",
+                        IsNativeTrophy = true,
+                        Err = err
+                    };
+                }
+            }
+            string safeGrade = SecurityGuard.NormalizeTrophyGrade(opts.TrophyGrade);
+            return await Ps5ToastDaemonClient.SendNativeTrophyAsync(
+                cleanHost, notifyPort, cleanTitle, cleanSub,
+                safeGrade, Math.Clamp(opts.TrophyProgress, 0, 100),
+                string.IsNullOrEmpty(cleanIconUrl) ? null : cleanIconUrl,
+                opts.IsLogged, ct).ConfigureAwait(false);
+        }
 
         if (opts.IsInteractive)
         {

@@ -40,11 +40,13 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/socket.h>
+#include <sys/stat.h>
 #include <sys/syscall.h>
 #include <sys/sysctl.h>
 #include <sys/time.h>
 #include <time.h>
 #include <unistd.h>
+#include "trophy_grade_icons.h"
 
 #else
 
@@ -59,7 +61,7 @@
 
 #endif
 
-#define DAEMON_VERSION "1.0.0"
+#define DAEMON_VERSION "1.0.1"
 #define DAEMON_NAME "ps5_toastd"
 #define DAEMON_PROC_NAME "ps5_toastd.elf"
 #define DEFAULT_PORT 6969
@@ -67,7 +69,6 @@
 #define IO_TIMEOUT_SEC 5
 #define ACCEPT_REBIND_SLEEP_SEC 2
 #define SONY_API_POST_SLEEP_US 200000u
-#define TOAST_TTL_SEC 30
 #define SCE_NOTIFICATION_LOCAL_USER_ID_SYSTEM 0xFE
 
 typedef struct {
@@ -428,6 +429,23 @@ static bool json_get_bool(const char *json, const char *key, bool fallback) {
     return fallback;
 }
 
+/* Extracts a top-level integer value for key; returns fallback if absent or invalid. */
+static int json_get_int(const char *json, const char *key, int fallback) {
+    const char *val = json_find_top_level_value(json, key);
+    if (!val) {
+        return fallback;
+    }
+    char *end = NULL;
+    errno = 0;
+    long parsed = strtol(val, &end, 10);
+    if (errno != 0 || end == val) {
+        return fallback;
+    }
+    if (parsed < -2147483647L) return -2147483647;
+    if (parsed > 2147483647L) return 2147483647;
+    return (int)parsed;
+}
+
 /* Safely JSON-escapes src into dst (NUL-terminated, UTF-8 safe). */
 static void json_escape_str(const char *src, char *dst, size_t cap) {
     if (!dst || cap == 0) {
@@ -554,8 +572,10 @@ static bool is_safe_predefined_icon(const char *name) {
 
 static const char *normalize_channel_type(const char *ch) {
     static const char *const allowed[] = {
-        "Downloads", "System", "Trophy", "Friends",
-        "Messages", "Party", "Capture", "Game"
+        "Downloads", "Uploads", "SystemFeedback", "SystemError",
+        "ServiceFeedback", "ServiceError", "Trophies", "FriendRequest",
+        "WhenFriendsGoOnline", "Messages", "Party", "GameInvites",
+        "Capture", "System", "Trophy", "Friends", "Game"
     };
     if (!ch || !ch[0]) {
         return "Downloads";
@@ -566,6 +586,22 @@ static const char *normalize_channel_type(const char *ch) {
         }
     }
     return "Downloads";
+}
+
+static const char *normalize_sound_effect(const char *raw) {
+    if (!raw || !raw[0] || starts_with_ci(raw, "default")) {
+        return NULL;
+    }
+    if (starts_with_ci(raw, "none")) {
+        return "none";
+    }
+    if (starts_with_ci(raw, "platinum") || strcmp(raw, "psfx_platinum_trophy_toast") == 0) {
+        return "psfx_platinum_trophy_toast";
+    }
+    if (starts_with_ci(raw, "trophy") || strcmp(raw, "psfx_trophy_toast") == 0) {
+        return "psfx_trophy_toast";
+    }
+    return NULL;
 }
 
 /* ── UTC Timestamps & InteractiveToastTemplateB / ToastTemplateB Builder ── */
@@ -636,7 +672,6 @@ static int build_interactive_template(
     char e_action_name[256];
     char e_action_url[512];
     char created_iso[32];
-    char expires_iso[32];
 
     json_escape_str(title, e_title, sizeof(e_title));
     json_escape_str(subtitle ? subtitle : "", e_sub, sizeof(e_sub));
@@ -645,7 +680,6 @@ static int build_interactive_template(
     json_escape_str((action_url && action_url[0]) ? action_url : "", e_action_url, sizeof(e_action_url));
 
     format_iso8601_utc(now_sec, now_nsec, created_iso, sizeof(created_iso));
-    format_iso8601_utc(now_sec + TOAST_TTL_SEC, now_nsec, expires_iso, sizeof(expires_iso));
 
     int written;
     if (has_action) {
@@ -680,8 +714,6 @@ static int build_interactive_template(
                 "}"
               "},"
               "\"createdDateTime\":\"%s\","
-              "\"updatedDateTime\":\"%s\","
-              "\"expirationDateTime\":\"%s\","
               "\"localNotificationId\":\"%u\""
             "}",
             safe_channel,
@@ -694,8 +726,6 @@ static int build_interactive_template(
             e_action_url,
             e_title,
             created_iso,
-            created_iso,
-            expires_iso,
             notif_id);
     } else {
         written = snprintf(
@@ -723,8 +753,6 @@ static int build_interactive_template(
                 "}"
               "},"
               "\"createdDateTime\":\"%s\","
-              "\"updatedDateTime\":\"%s\","
-              "\"expirationDateTime\":\"%s\","
               "\"localNotificationId\":\"%u\""
             "}",
             safe_channel,
@@ -735,8 +763,6 @@ static int build_interactive_template(
             e_sub,
             e_title,
             created_iso,
-            created_iso,
-            expires_iso,
             notif_id);
     }
 
@@ -746,7 +772,403 @@ static int build_interactive_template(
     return written;
 }
 
+static const char *normalize_trophy_grade(
+    const char *raw,
+    const char **grade_icon,
+    const char **sound_fx,
+    int *ub,
+    int *us,
+    int *ug,
+    int *up) {
+
+    *ub = 0; *us = 0; *ug = 0; *up = 0;
+    if (raw && (starts_with_ci(raw, "platinum") || strcmp(raw, "1") == 0)) {
+        *grade_icon = "trophy_grade1_platinum";
+        *sound_fx = "psfx_platinum_trophy_toast";
+        *up = 1;
+        return "platinum";
+    }
+    if (raw && (starts_with_ci(raw, "gold") || strcmp(raw, "2") == 0)) {
+        *grade_icon = "trophy_grade2_gold";
+        *sound_fx = "psfx_trophy_toast";
+        *ug = 1;
+        return "gold";
+    }
+    if (raw && (starts_with_ci(raw, "silver") || strcmp(raw, "3") == 0)) {
+        *grade_icon = "trophy_grade3_silver";
+        *sound_fx = "psfx_trophy_toast";
+        *us = 1;
+        return "silver";
+    }
+    *grade_icon = "trophy_grade4_bronze";
+    *sound_fx = "psfx_trophy_toast";
+    *ub = 1;
+    return "bronze";
+}
+
+/* Builds Sony's native InteractiveToastTrophy JSON payload (Trophies channel, grade badge, PS5 chime).
+ * Returns written length >= 0 on success, -1 on overflow, -2 on invalid icon_url. */
+static int build_trophy_template(
+    char *out_buf,
+    size_t out_cap,
+    const char *trophy_name,
+    const char *game_name,
+    const char *grade_raw,
+    int progress,
+    const char *icon_url,
+    const char *grade_icon_dir,
+    uint32_t notif_id,
+    time_t now_sec,
+    long now_nsec,
+    const char **out_grade) {
+
+    bool has_url_icon = (icon_url && icon_url[0] != '\0');
+    if (has_url_icon && !is_safe_icon_uri(icon_url)) {
+        return -2;
+    }
+    if (progress < 0) progress = 0;
+    if (progress > 100) progress = 100;
+
+    const char *grade_icon = NULL;
+    const char *sound_fx = NULL;
+    int ub = 0, us = 0, ug = 0, up = 0;
+    const char *grade = normalize_trophy_grade(grade_raw, &grade_icon, &sound_fx, &ub, &us, &ug, &up);
+    if (out_grade) {
+        *out_grade = grade;
+    }
+
+    char resolved_icon[320];
+    resolved_icon[0] = '\0';
+    bool use_url = false;
+    if (has_url_icon) {
+        snprintf(resolved_icon, sizeof(resolved_icon), "%s", icon_url);
+        use_url = true;
+    } else if (grade_icon_dir && grade_icon_dir[0]) {
+        snprintf(resolved_icon, sizeof(resolved_icon), "%s/trophy_v2_%s.png", grade_icon_dir, grade);
+        use_url = true;
+    }
+
+    char e_name[512];
+    char e_game[512];
+    char e_icon[512];
+    char created_iso[32];
+
+    json_escape_str(trophy_name, e_name, sizeof(e_name));
+    json_escape_str((game_name && game_name[0]) ? game_name : "PS5 Debug Toast", e_game, sizeof(e_game));
+    json_escape_str(resolved_icon, e_icon, sizeof(e_icon));
+
+    format_iso8601_utc(now_sec, now_nsec, created_iso, sizeof(created_iso));
+
+    char view_icon_json[640];
+    if (use_url) {
+        snprintf(view_icon_json, sizeof(view_icon_json),
+                 "\"type\":\"Url\",\"parameters\":{\"url\":\"%s\"}", e_icon);
+    } else {
+        snprintf(view_icon_json, sizeof(view_icon_json),
+                 "\"type\":\"Predefined\",\"parameters\":{\"icon\":\"trophies\"}");
+    }
+
+    int written = snprintf(
+        out_buf, out_cap,
+        "{"
+          "\"rawData\":{"
+            "\"bundleName\":\"local:Trophy\","
+            "\"channelType\":\"Trophies\","
+            "\"isImmediate\":true,"
+            "\"priority\":1,"
+            "\"soundEffect\":\"%s\","
+            "\"toastOverwriteType\":\"No\","
+            "\"useCaseId\":\"NUC55\","
+            "\"viewTemplateType\":\"InteractiveToastTrophy\","
+            "\"platformViews\":{"
+              "\"previewDisabled\":{"
+                "\"viewData\":{"
+                  "\"icon\":{\"type\":\"Predefined\",\"parameters\":{\"icon\":\"trophies\"}},"
+                  "\"message\":{\"body\":\"Trophy earned!\"}"
+                "}"
+              "}"
+            "},"
+            "\"viewData\":{"
+              "\"icon\":{%s},"
+              "\"message\":{\"body\":\"%s\"},"
+              "\"subMessage\":{\"body\":\"Trophy earned!\"},"
+              "\"parameters\":{"
+                "\"game\":{"
+                  "\"progressText\":\"%d%%\","
+                  "\"trophySetIcon\":\"%s\","
+                  "\"trophySetName\":\"%s\","
+                  "\"unlockedBronze\":%d,"
+                  "\"unlockedGold\":%d,"
+                  "\"unlockedPlatinum\":%d,"
+                  "\"unlockedSilver\":%d"
+                "},"
+                "\"label\":{\"earned\":\"Earned\",\"progress\":\"Total trophy progress\"},"
+                "\"secondaryText\":\"%s\","
+                "\"trophy\":{\"gradeIcon\":\"%s\",\"name\":\"%s\",\"uri\":\"%s\"},"
+                "\"useCaseId\":\"NUC55\""
+              "}"
+            "}"
+          "},"
+          "\"createdDateTime\":\"%s\","
+          "\"localNotificationId\":\"%u\""
+        "}",
+        sound_fx,
+        view_icon_json,
+        e_name,
+        progress,
+        e_icon,
+        e_game,
+        ub, ug, up, us,
+        e_game,
+        grade_icon,
+        e_name,
+        e_icon,
+        created_iso,
+        notif_id);
+
+    if (written < 0 || (size_t)written >= out_cap) {
+        return -1;
+    }
+    return written;
+}
+
+/* Builds overlay-safe ToastTemplateA/B payloads styled for PS5 system scenarios
+ * (Messages, Friend Request, Friend Online, Party, Volume, Mix, Device, IconOnly, Custom A/B).
+ * Avoids non-DB indicator templates and PSN-hydration social templates that can wedge
+ * SceShellUI's rnps-notification-overlay (NPXS40011) when sent via sceNotificationSend(isLogged=true).
+ * Returns written length >= 0 on success, -1 on overflow, -2 on unknown template. */
+static int build_native_template(
+    char *out_buf,
+    size_t out_cap,
+    const char *tmpl,
+    const char *title,
+    const char *subtitle,
+    const char *extra,
+    const char *icon_raw,
+    const char *channel_raw,
+    const char *sound_raw,
+    int value_pct,
+    const char *device_raw,
+    const char *battery_raw,
+    uint32_t notif_id,
+    time_t now_sec,
+    long now_nsec) {
+
+    if (!tmpl || !tmpl[0]) return -2;
+    if (value_pct < 0) value_pct = 0;
+    if (value_pct > 100) value_pct = 100;
+
+    char e_title[512], e_sub[512], e_extra[512], e_icon[128];
+    char created_iso[32], sound_field[96];
+
+    json_escape_str(title ? title : "", e_title, sizeof(e_title));
+    json_escape_str(subtitle ? subtitle : "", e_sub, sizeof(e_sub));
+    json_escape_str(extra ? extra : "", e_extra, sizeof(e_extra));
+
+    const char *safe_icon = (icon_raw && is_safe_predefined_icon(icon_raw)) ? icon_raw : NULL;
+    const char *sound_fx = normalize_sound_effect(sound_raw);
+    if (sound_fx) {
+        snprintf(sound_field, sizeof(sound_field), "\"soundEffect\":\"%s\",", sound_fx);
+    } else {
+        sound_field[0] = '\0';
+    }
+
+    format_iso8601_utc(now_sec, now_nsec, created_iso, sizeof(created_iso));
+
+    const char *view_tmpl = "ToastTemplateA";
+    const char *channel = "SystemFeedback";
+    const char *default_icon = "system";
+    const char *msg_body = e_title;
+    const char *sub_body = e_sub;
+    const char *extra_body = "";
+    char synth_sub[128];
+    synth_sub[0] = '\0';
+
+    if (strcmp(tmpl, "message") == 0) {
+        view_tmpl = "ToastTemplateB";
+        channel = "Messages";
+        default_icon = "messages";
+        msg_body = e_title[0] ? e_title : "Sent you a message.";
+        sub_body = e_sub[0] ? e_sub : "PSN Player";
+    } else if (strcmp(tmpl, "friend_request") == 0) {
+        view_tmpl = "ToastTemplateB";
+        channel = "FriendRequest";
+        default_icon = "people";
+        msg_body = e_title[0] ? e_title : "PSN Player";
+        sub_body = e_sub[0] ? e_sub : "Wants to become friends";
+    } else if (strcmp(tmpl, "friend_online") == 0) {
+        view_tmpl = "ToastTemplateB";
+        channel = "WhenFriendsGoOnline";
+        default_icon = "ps_user";
+        msg_body = e_title[0] ? e_title : "Your friend just came online.";
+        sub_body = e_sub[0] ? e_sub : "PSN Friend";
+    } else if (strcmp(tmpl, "party") == 0) {
+        view_tmpl = "ToastTemplateB";
+        channel = "Party";
+        default_icon = "headset";
+        msg_body = e_title[0] ? e_title : "Invited you to a party.";
+        sub_body = e_sub[0] ? e_sub : "Party Host";
+    } else if (strcmp(tmpl, "volume") == 0) {
+        view_tmpl = "ToastTemplateA";
+        channel = "SystemFeedback";
+        default_icon = "sound_speaking";
+        msg_body = e_title[0] ? e_title : "Audio Volume";
+        if (e_sub[0]) {
+            sub_body = e_sub;
+        } else {
+            snprintf(synth_sub, sizeof(synth_sub), "Level: %d%%", value_pct);
+            sub_body = synth_sub;
+        }
+    } else if (strcmp(tmpl, "mix") == 0) {
+        view_tmpl = "ToastTemplateA";
+        channel = "SystemFeedback";
+        default_icon = "sound_level_game_up_party_down";
+        msg_body = e_title[0] ? e_title : "Audio Balance";
+        if (e_sub[0]) {
+            sub_body = e_sub;
+        } else {
+            snprintf(synth_sub, sizeof(synth_sub), "Game %d%% \\u00B7 Chat %d%%", value_pct, 100 - value_pct);
+            sub_body = synth_sub;
+        }
+    } else if (strcmp(tmpl, "device") == 0) {
+        bool is_psmove = (device_raw && strcmp(device_raw, "psmove") == 0);
+        bool is_empty = (battery_raw && (strcmp(battery_raw, "empty") == 0 || strcmp(battery_raw, "battery_empty") == 0));
+        bool is_low = (battery_raw && (strcmp(battery_raw, "low") == 0 || strcmp(battery_raw, "battery_low") == 0));
+        view_tmpl = "ToastTemplateA";
+        channel = "SystemFeedback";
+        default_icon = (is_empty || is_low) ? "error_message_caution" : "system";
+        msg_body = e_title[0] ? e_title : (is_psmove ? "PlayStation Move" : "DualSense Wireless Controller");
+        if (e_sub[0]) {
+            sub_body = e_sub;
+        } else {
+            sub_body = is_empty ? "Battery empty" : (is_low ? "Battery low" : "Connected");
+        }
+    } else if (strcmp(tmpl, "icon_only") == 0) {
+        view_tmpl = "ToastTemplateA";
+        channel = "SystemFeedback";
+        default_icon = "mic_mute_status";
+        msg_body = e_title[0] ? e_title : "System Indicator";
+        sub_body = e_sub;
+    } else if (strcmp(tmpl, "custom_a") == 0 || strcmp(tmpl, "custom_b") == 0) {
+        view_tmpl = (strcmp(tmpl, "custom_b") == 0) ? "ToastTemplateB" : "ToastTemplateA";
+        channel = (channel_raw && channel_raw[0]) ? normalize_channel_type(channel_raw) : "SystemFeedback";
+        default_icon = "system";
+        msg_body = e_title[0] ? e_title : "PS5 Debug Toast";
+        sub_body = e_sub;
+        extra_body = e_extra;
+    } else {
+        return -2;
+    }
+
+    json_escape_str(safe_icon ? safe_icon : default_icon, e_icon, sizeof(e_icon));
+
+    char sub_part[600];
+    char extra_part[600];
+    if (sub_body && sub_body[0]) snprintf(sub_part, sizeof(sub_part), ",\"subMessage\":{\"body\":\"%s\"}", sub_body);
+    else sub_part[0] = '\0';
+    if (extra_body && extra_body[0]) snprintf(extra_part, sizeof(extra_part), ",\"extraMessage\":{\"body\":\"%s\"}", extra_body);
+    else extra_part[0] = '\0';
+
+    int written = snprintf(
+        out_buf, out_cap,
+        "{\"rawData\":{"
+          "\"viewTemplateType\":\"%s\","
+          "\"useCaseId\":\"IDC\","
+          "\"channelType\":\"%s\","
+          "\"toastOverwriteType\":\"No\","
+          "\"isImmediate\":true,\"priority\":100,%s"
+          "\"viewData\":{"
+            "\"icon\":{\"type\":\"Predefined\",\"parameters\":{\"icon\":\"%s\"}},"
+            "\"message\":{\"body\":\"%s\"}%s%s"
+          "}"
+        "},\"createdDateTime\":\"%s\",\"localNotificationId\":\"%u\"}",
+        view_tmpl,
+        channel,
+        sound_field,
+        e_icon,
+        msg_body,
+        sub_part,
+        extra_part,
+        created_iso,
+        notif_id);
+
+    if (written < 0 || (size_t)written >= out_cap) {
+        return -1;
+    }
+    return written;
+}
+
 #ifndef HOST_JSON_TEST
+
+static char g_trophy_icon_dir[64] = "";
+
+static bool write_asset_file(const char *path, const unsigned char *data, size_t len) {
+    int fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0666);
+    if (fd < 0) {
+        return false;
+    }
+    size_t written = 0;
+    while (written < len) {
+        ssize_t n = write(fd, data + written, len - written);
+        if (n <= 0) {
+            close(fd);
+            return false;
+        }
+        written += (size_t)n;
+    }
+    close(fd);
+    chmod(path, 0666);
+    return true;
+}
+
+static bool stage_trophy_icons_in_dir(const char *dir) {
+    mkdir(dir, 0777);
+    chmod(dir, 0777);
+    char p_bronze[96], p_silver[96], p_gold[96], p_plat[96];
+    snprintf(p_bronze, sizeof(p_bronze), "%s/trophy_v2_bronze.png", dir);
+    snprintf(p_silver, sizeof(p_silver), "%s/trophy_v2_silver.png", dir);
+    snprintf(p_gold, sizeof(p_gold), "%s/trophy_v2_gold.png", dir);
+    snprintf(p_plat, sizeof(p_plat), "%s/trophy_v2_platinum.png", dir);
+
+    bool ok = true;
+    ok = write_asset_file(p_bronze, kTrophyBronzePng, kTrophyBronzePng_len) && ok;
+    ok = write_asset_file(p_silver, kTrophySilverPng, kTrophySilverPng_len) && ok;
+    ok = write_asset_file(p_gold, kTrophyGoldPng, kTrophyGoldPng_len) && ok;
+    ok = write_asset_file(p_plat, kTrophyPlatinumPng, kTrophyPlatinumPng_len) && ok;
+
+    struct stat st;
+    return ok && stat(p_plat, &st) == 0 && st.st_size > 0;
+}
+
+static void ensure_trophy_grade_icons(void) {
+    if (g_trophy_icon_dir[0] != '\0') {
+        char check[96];
+        snprintf(check, sizeof(check), "%s/trophy_v2_platinum.png", g_trophy_icon_dir);
+        struct stat st;
+        if (stat(check, &st) == 0 && st.st_size > 0) {
+            return;
+        }
+    }
+
+    mkdir("/user/data", 0777);
+    if (stage_trophy_icons_in_dir("/user/data/ps5toast")) {
+        snprintf(g_trophy_icon_dir, sizeof(g_trophy_icon_dir), "/user/data/ps5toast");
+        return;
+    }
+
+    if (stage_trophy_icons_in_dir("/data/ps5toast")) {
+        struct stat st;
+        if (stat("/user/data/ps5toast/trophy_v2_platinum.png", &st) == 0 && st.st_size > 0) {
+            snprintf(g_trophy_icon_dir, sizeof(g_trophy_icon_dir), "/user/data/ps5toast");
+        } else {
+            snprintf(g_trophy_icon_dir, sizeof(g_trophy_icon_dir), "/data/ps5toast");
+        }
+        return;
+    }
+
+    g_trophy_icon_dir[0] = '\0';
+    klog_printf("ps5_toastd: failed to stage trophy grade PNGs\n");
+}
 
 /* ── PS5 Runtime Notification, Lifecycle & Socket Helpers ───────────────── */
 
@@ -1013,17 +1435,110 @@ static void handle_client(int cli, int port) {
     json_get_str(g_line_buf, "cmd", cmd, sizeof(cmd));
 
     if (strcmp(cmd, "ping") == 0) {
-        bool has_interactive = (resolve_sce_notification_send() != NULL);
+        bool has_notif_send = (resolve_sce_notification_send() != NULL);
         snprintf(
             g_resp_buf, sizeof(g_resp_buf),
             "{\"ok\":true,\"daemon\":\"" DAEMON_NAME "\",\"version\":\"" DAEMON_VERSION
             "\",\"port\":%d,\"capabilities\":[\"orbis_icon\",%s\"shutdown\"]}\n",
             port,
-            has_interactive ? "\"interactive_toast\"," : "");
+            has_notif_send ? "\"interactive_toast\",\"native_trophy\",\"native_templates\"," : "");
         write_all(cli, g_resp_buf);
     } else if (strcmp(cmd, "shutdown") == 0) {
         write_all(cli, "{\"ok\":true,\"status\":\"stopping\"}\n");
         g_running = 0;
+    } else if (strcmp(cmd, "native") == 0) {
+        char tmpl[40], title[256], sub[256], extra[256], icon[64], channel[48], sound[48], device[24], battery[24];
+        json_get_str(g_line_buf, "template", tmpl, sizeof(tmpl));
+        json_get_str(g_line_buf, "message", title, sizeof(title));
+        json_get_str(g_line_buf, "subMessage", sub, sizeof(sub));
+        json_get_str(g_line_buf, "extraMessage", extra, sizeof(extra));
+        json_get_str(g_line_buf, "icon", icon, sizeof(icon));
+        json_get_str(g_line_buf, "channelType", channel, sizeof(channel));
+        json_get_str(g_line_buf, "soundEffect", sound, sizeof(sound));
+        json_get_str(g_line_buf, "device", device, sizeof(device));
+        json_get_str(g_line_buf, "battery", battery, sizeof(battery));
+        int val_pct = json_get_int(g_line_buf, "value", 50);
+        bool is_logged = json_get_bool(g_line_buf, "isLogged", true);
+
+        struct timespec now;
+        clock_gettime(CLOCK_REALTIME, &now);
+        uint32_t nid = next_numeric_notification_id();
+
+        int tlen = build_native_template(
+            g_tmpl_buf, sizeof(g_tmpl_buf),
+            tmpl, title, sub, extra, icon, channel, sound,
+            val_pct, device, battery, nid, now.tv_sec, now.tv_nsec);
+
+        if (tlen == -2) {
+            write_all(cli, "{\"ok\":false,\"err\":\"unknown_template\"}\n");
+            return;
+        }
+        if (tlen < 0) {
+            write_all(cli, "{\"ok\":false,\"err\":\"template_overflow\"}\n");
+            return;
+        }
+
+        sce_notif_send_fn send_fn = resolve_sce_notification_send();
+        if (!send_fn) {
+            show_orbis_toast(title[0] ? title : tmpl, sub, "cxml://psnotification/tex_icon_system");
+            write_all(cli, "{\"ok\":true,\"mode\":\"orbis_fallback\",\"err\":\"libSceNotification unavailable\"}\n");
+            return;
+        }
+
+        int ret = send_fn(SCE_NOTIFICATION_LOCAL_USER_ID_SYSTEM, is_logged, g_tmpl_buf);
+        snprintf(g_resp_buf, sizeof(g_resp_buf),
+                 "{\"ok\":%s,\"mode\":\"native\",\"template\":\"%s\",\"id\":\"%u\",\"ret\":%d}\n",
+                 (ret == 0) ? "true" : "false", tmpl, nid, ret);
+        write_all(cli, g_resp_buf);
+        usleep(SONY_API_POST_SLEEP_US);
+    } else if (strcmp(cmd, "trophy") == 0) {
+        char title[256], sub[256], grade_raw[32], icon_url[256];
+        json_get_str(g_line_buf, "message", title, sizeof(title));
+        json_get_str(g_line_buf, "subMessage", sub, sizeof(sub));
+        json_get_str(g_line_buf, "grade", grade_raw, sizeof(grade_raw));
+        json_get_str(g_line_buf, "iconUrl", icon_url, sizeof(icon_url));
+        int progress = json_get_int(g_line_buf, "progress", 100);
+        bool is_logged = json_get_bool(g_line_buf, "isLogged", true);
+
+        if (!title[0]) {
+            write_all(cli, "{\"ok\":false,\"err\":\"missing_message\"}\n");
+            return;
+        }
+
+        ensure_trophy_grade_icons();
+
+        struct timespec now;
+        clock_gettime(CLOCK_REALTIME, &now);
+        uint32_t nid = next_numeric_notification_id();
+        const char *norm_grade = "bronze";
+
+        int tlen = build_trophy_template(
+            g_tmpl_buf, sizeof(g_tmpl_buf),
+            title, sub, grade_raw, progress, icon_url, g_trophy_icon_dir,
+            nid, now.tv_sec, now.tv_nsec, &norm_grade);
+
+        if (tlen == -2) {
+            write_all(cli, "{\"ok\":false,\"err\":\"invalid_icon_uri\"}\n");
+            return;
+        }
+        if (tlen < 0) {
+            write_all(cli, "{\"ok\":false,\"err\":\"template_overflow\"}\n");
+            return;
+        }
+
+        sce_notif_send_fn send_fn = resolve_sce_notification_send();
+        if (!send_fn) {
+            show_orbis_toast(title, sub, "cxml://psnotification/tex_default_icon_trophy");
+            write_all(cli, "{\"ok\":true,\"mode\":\"orbis_fallback\",\"err\":\"libSceNotification unavailable\"}\n");
+            return;
+        }
+
+        int ret = send_fn(SCE_NOTIFICATION_LOCAL_USER_ID_SYSTEM, is_logged, g_tmpl_buf);
+        snprintf(g_resp_buf, sizeof(g_resp_buf),
+                 "{\"ok\":%s,\"mode\":\"native_trophy\",\"grade\":\"%s\",\"iconDir\":\"%s\",\"id\":\"%u\",\"ret\":%d}\n",
+                 (ret == 0) ? "true" : "false", norm_grade, g_trophy_icon_dir, nid, ret);
+        write_all(cli, g_resp_buf);
+        usleep(SONY_API_POST_SLEEP_US);
     } else if (strcmp(cmd, "interactive") == 0) {
         char title[256], sub[512], icon[256], icon_type[32], action_name[128], action_url[256], channel[48];
         json_get_str(g_line_buf, "message", title, sizeof(title));
@@ -1122,6 +1637,7 @@ int main(int argc, char **argv) {
     syscall(SYS_thr_set_name, -1, DAEMON_PROC_NAME);
 
     kill_previous_instance();
+    ensure_trophy_grade_icons();
 
     bool announced = false;
     while (g_running) {
@@ -1234,14 +1750,15 @@ int main(void) {
     /* 6. Interactive URL icon rejection inside template builder */
     if (build_interactive_template(g_tmpl_buf, sizeof(g_tmpl_buf), "Hi", "", "file:///system/secret.png", "Url", "", "", "Downloads", 123456789u, 1700000000, 0) != -2) return 20;
 
-    /* 7. InteractiveToastTemplateB with action + UTC timestamps + numeric ID */
+    /* 7. InteractiveToastTemplateB with action + createdDateTime + numeric ID (no updated/expirationDateTime) */
     int len1 = build_interactive_template(
         g_tmpl_buf, sizeof(g_tmpl_buf),
         "Quote \"Test\"\nLine2", "Sub\\Slash", "download", "Predefined",
         "Debug \"Now\"", "pssettings:play?function=debug_settings", "Downloads",
         next_numeric_notification_id(), 1700000000, 123000000);
     if (len1 <= 0 || strstr(g_tmpl_buf, "InteractiveToastTemplateB") == NULL) return 21;
-    if (strstr(g_tmpl_buf, "updatedDateTime") == NULL || strstr(g_tmpl_buf, "expirationDateTime") == NULL) return 22;
+    if (strstr(g_tmpl_buf, "\"createdDateTime\"") == NULL || strstr(g_tmpl_buf, "\"localNotificationId\"") == NULL) return 22;
+    if (strstr(g_tmpl_buf, "updatedDateTime") != NULL || strstr(g_tmpl_buf, "expirationDateTime") != NULL) return 22;
     if (strstr(g_tmpl_buf, "Quote \\\"Test\\\"\\nLine2") == NULL) return 23;
 
     /* 8. ToastTemplateB without action */
@@ -1252,8 +1769,61 @@ int main(void) {
         next_numeric_notification_id(), 1700000000, 0);
     if (len2 <= 0 || strstr(g_tmpl_buf, "\"viewTemplateType\":\"ToastTemplateB\"") == NULL) return 24;
     if (strstr(g_tmpl_buf, "\"channelType\":\"Downloads\"") == NULL) return 25;
+    if (strstr(g_tmpl_buf, "updatedDateTime") != NULL || strstr(g_tmpl_buf, "expirationDateTime") != NULL) return 25;
 
-    printf("OK: ps5_toastd host test passed (depth-aware JSON, UTF-16 surrogates, UTF-8 trim, URI/traversal guards, InteractiveToastTemplateB=%d B, ToastTemplateB=%d B)\n", len1, len2);
+    /* 9. json_get_int & InteractiveToastTrophy (all 4 grades + unsafe URI guard) */
+    if (json_get_int("{\"progress\":73,\"nested\":{\"progress\":1}}", "progress", -1) != 73) return 26;
+    if (json_get_int("{\"nested\":{\"progress\":1}}", "progress", 99) != 99) return 27;
+
+    const char *og = NULL;
+    int tlen_p = build_trophy_template(
+        g_tmpl_buf, sizeof(g_tmpl_buf),
+        "Touch Grass", "PS5 Debug Toast", "platinum", 100, "", "/user/data/ps5toast",
+        next_numeric_notification_id(), 1700000000, 0, &og);
+    if (tlen_p <= 0 || strcmp(og, "platinum") != 0) return 28;
+    if (strstr(g_tmpl_buf, "\"viewTemplateType\":\"InteractiveToastTrophy\"") == NULL) return 29;
+    if (strstr(g_tmpl_buf, "\"soundEffect\":\"psfx_platinum_trophy_toast\"") == NULL) return 30;
+    if (strstr(g_tmpl_buf, "\"gradeIcon\":\"trophy_grade1_platinum\"") == NULL) return 31;
+    if (strstr(g_tmpl_buf, "/user/data/ps5toast/trophy_v2_platinum.png") == NULL) return 32;
+    if (strstr(g_tmpl_buf, "iconSize") != NULL || strstr(g_tmpl_buf, "pstc:browse") != NULL) return 33;
+    if (strstr(g_tmpl_buf, "updatedDateTime") != NULL || strstr(g_tmpl_buf, "expirationDateTime") != NULL) return 33;
+
+    int tlen_g = build_trophy_template(g_tmpl_buf, sizeof(g_tmpl_buf), "Gold Test", "Game", "gold", 65, "", "/user/data/ps5toast", next_numeric_notification_id(), 1700000000, 0, &og);
+    if (tlen_g <= 0 || strcmp(og, "gold") != 0 || strstr(g_tmpl_buf, "trophy_grade2_gold") == NULL || strstr(g_tmpl_buf, "psfx_trophy_toast") == NULL || strstr(g_tmpl_buf, "\"progressText\":\"65%\"") == NULL) return 34;
+
+    int tlen_s = build_trophy_template(g_tmpl_buf, sizeof(g_tmpl_buf), "Silver Test", "Game", "silver", 40, "", "", next_numeric_notification_id(), 1700000000, 0, &og);
+    if (tlen_s <= 0 || strcmp(og, "silver") != 0 || strstr(g_tmpl_buf, "trophy_grade3_silver") == NULL) return 35;
+
+    int tlen_b = build_trophy_template(g_tmpl_buf, sizeof(g_tmpl_buf), "Bronze Test", "Game", "bronze", 10, "", "/user/data/ps5toast", next_numeric_notification_id(), 1700000000, 0, &og);
+    if (tlen_b <= 0 || strcmp(og, "bronze") != 0 || strstr(g_tmpl_buf, "trophy_grade4_bronze") == NULL) return 36;
+
+    if (build_trophy_template(g_tmpl_buf, sizeof(g_tmpl_buf), "Bad", "Game", "gold", 50, "file:///system/secret.png", "", 1u, 1700000000, 0, &og) != -2) return 37;
+
+    /* 10. All 10 native PS5 scenarios (overlay-safe ToastTemplateA/B only; no non-DB indicators or PSN-hydration templates) */
+    static const char *const kTmpls[] = {
+        "message", "friend_request", "friend_online", "party",
+        "volume", "mix", "device", "icon_only", "custom_a", "custom_b"
+    };
+    static const char *const kForbiddenTemplates[] = {
+        "DeviceConnectionIndicator", "VolumeIndicator", "MixSliderIndicator", "IconOnlyToast",
+        "InteractiveToastFriendRequest", "InteractiveToastFriendAvailable",
+        "InteractiveToastVoiceChat", "InteractiveToastMessages",
+        "updatedDateTime", "expirationDateTime"
+    };
+    for (size_t i = 0; i < sizeof(kTmpls) / sizeof(kTmpls[0]); i++) {
+        int nlen = build_native_template(
+            g_tmpl_buf, sizeof(g_tmpl_buf), kTmpls[i],
+            "Title", "Sub", "Extra", "", "", "default", 75, "game", "low",
+            next_numeric_notification_id(), 1700000000, 0);
+        if (nlen <= 0) return 40 + (int)i;
+        if (strstr(g_tmpl_buf, "\"createdDateTime\"") == NULL || strstr(g_tmpl_buf, "\"localNotificationId\"") == NULL) return 60 + (int)i;
+        for (size_t j = 0; j < sizeof(kForbiddenTemplates) / sizeof(kForbiddenTemplates[0]); j++) {
+            if (strstr(g_tmpl_buf, kForbiddenTemplates[j]) != NULL) return 80 + (int)i;
+        }
+    }
+    if (build_native_template(g_tmpl_buf, sizeof(g_tmpl_buf), "nope", "T", "S", "", "", "", "", 50, "game", "", 1u, 1700000000, 0) != -2) return 55;
+
+    printf("OK: ps5_toastd host test passed (depth-aware JSON, UTF-16 surrogates, UTF-8 trim, URI/traversal guards, overlay-safe timestamps & templates, InteractiveToastTemplateB=%d B, ToastTemplateB=%d B, InteractiveToastTrophy=%d B, 10 safe native scenarios verified)\n", len1, len2, tlen_p);
     return 0;
 }
 

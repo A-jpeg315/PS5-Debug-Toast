@@ -129,4 +129,50 @@ public sealed class ElfAndPayloadTests
             Environment.SetEnvironmentVariable("XDG_DATA_HOME", prev);
         }
     }
+
+    [Fact]
+    public void TrophyGradeHelpers_AndJsonSerialization_Work()
+    {
+        Assert.Equal("platinum", SecurityGuard.NormalizeTrophyGrade("Platinum"));
+        Assert.Equal("platinum", SecurityGuard.NormalizeTrophyGrade("1"));
+        Assert.Equal("gold", SecurityGuard.NormalizeTrophyGrade("2"));
+        Assert.Equal("silver", SecurityGuard.NormalizeTrophyGrade("silver"));
+        Assert.Equal("bronze", SecurityGuard.NormalizeTrophyGrade("unknown"));
+
+        Assert.Equal("platinum", SecurityGuard.InferTrophyGradeFromText("You have earned a trophy!", "Platinum - Touch Grass"));
+        Assert.Equal("gold", SecurityGuard.InferTrophyGradeFromText("Gold Run", ""));
+        Assert.Equal("silver", SecurityGuard.InferTrophyGradeFromText("Streak", "Silver tier"));
+        Assert.Equal("bronze", SecurityGuard.InferTrophyGradeFromText("First Step", "Bronze"));
+
+        var req = new DaemonTrophyRequest { Message = "Test", SubMessage = "Game", Grade = "platinum", Progress = 100 };
+        string json = System.Text.Json.JsonSerializer.Serialize(req, CoreJsonContext.Compact.DaemonTrophyRequest);
+        Assert.Contains("\"cmd\":\"trophy\"", json);
+        Assert.Contains("\"grade\":\"platinum\"", json);
+        Assert.Contains("\"progress\":100", json);
+    }
+
+    [Fact]
+    public void NativeTemplates_ValidationAndSerialization_Work()
+    {
+        Assert.Equal("message", SecurityGuard.NormalizeNativeTemplate("MESSAGE"));
+        Assert.Equal("device", SecurityGuard.NormalizeNativeTemplate("device"));
+        Assert.Equal("custom_a", SecurityGuard.NormalizeNativeTemplate("invalid_template"));
+        Assert.Equal("platinum", SecurityGuard.NormalizeSoundEffect("psfx_platinum_trophy_toast"));
+        Assert.Equal("none", SecurityGuard.NormalizeSoundEffect("none"));
+        Assert.Equal("psmove", SecurityGuard.NormalizeDeviceType("psmove"));
+        Assert.Equal("low", SecurityGuard.NormalizeBatteryState("battery_low"));
+        Assert.True(PresetCatalog.ConfirmedPredefinedIcons.Length >= 20);
+        Assert.True(PresetCatalog.NativeSystemPresets.Length >= 12);
+
+        var nreq = new DaemonNativeRequest
+        {
+            Template = "volume",
+            Icon = "sound_speaking",
+            Value = 75
+        };
+        string njson = System.Text.Json.JsonSerializer.Serialize(nreq, CoreJsonContext.Compact.DaemonNativeRequest);
+        Assert.Contains("\"cmd\":\"native\"", njson);
+        Assert.Contains("\"template\":\"volume\"", njson);
+        Assert.Contains("\"value\":75", njson);
+    }
 }

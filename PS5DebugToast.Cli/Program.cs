@@ -63,9 +63,12 @@ internal static class Program
                 "--discover" => await RunDiscoverAsync(args, json).ConfigureAwait(false),
                 "--probe" => await RunProbeAsync(args, json).ConfigureAwait(false),
                 "--deploy-daemon" => await RunDeployAsync(args, json).ConfigureAwait(false),
+                "--install-pldmgr" => await RunInstallPldmgrAsync(args, json).ConfigureAwait(false),
                 "--ping-daemon" => await RunPingAsync(args, json).ConfigureAwait(false),
                 "--stop-daemon" => await RunStopAsync(args, json).ConfigureAwait(false),
                 "--send" => await RunSendAsync(args, json).ConfigureAwait(false),
+                "--send-trophy" => await RunSendTrophyAsync(args, json).ConfigureAwait(false),
+                "--send-native" => await RunSendNativeAsync(args, json).ConfigureAwait(false),
                 "--send-interactive" => await RunSendInteractiveAsync(args, json).ConfigureAwait(false),
                 "--sequence" => await RunSequenceAsync(args, json).ConfigureAwait(false),
                 "--export-elf" => RunExportElf(args, json),
@@ -94,7 +97,7 @@ internal static class Program
 
     private static int PrintVersion()
     {
-        Console.WriteLine("ps5debugtoast 1.0.0 (ps5_toastd 1.0.0)");
+        Console.WriteLine("ps5debugtoast 1.0.1 (ps5_toastd 1.0.1)");
         return 0;
     }
 
@@ -114,10 +117,18 @@ internal static class Program
               ps5debugtoast --discover [--notify-port 6969] [--engine-url URL] [--allow-lan-engine] [--json]
               ps5debugtoast --probe --ip <HOST> [--elf-port 9021] [--notify-port 6969] [--json]
               ps5debugtoast --deploy-daemon --ip <HOST> [--elf-port 9021] [--notify-port 6969] [--json]
+              ps5debugtoast --install-pldmgr --ip <HOST> [--pldmgr-port 8084] [--json]
               ps5debugtoast --ping-daemon --ip <HOST> [--notify-port 6969] [--json]
               ps5debugtoast --stop-daemon --ip <HOST> [--notify-port 6969] [--json]
               ps5debugtoast --send --ip <HOST> --title <TEXT> [--subtitle <TEXT>] [--icon <KEY|URI>]
                                    [--mode auto|daemon|elfldr|ps5upload] [--elf-port 9021] [--notify-port 6969] [--json]
+              ps5debugtoast --send-trophy --ip <HOST> --title <TROPHY_NAME> [--subtitle|--game <TEXT>]
+                                          [--grade bronze|silver|gold|platinum] [--progress 0..100] [--icon-url <URI>]
+                                          [--no-log] [--notify-port 6969] [--json]
+              ps5debugtoast --send-native --ip <HOST> --template message|friend_request|friend_online|party|volume|mix|device|icon_only|custom_a|custom_b
+                                          [--title <TEXT>] [--subtitle <TEXT>] [--extra <TEXT>] [--icon <PREDEFINED>]
+                                          [--channel <CH>] [--sound default|none|trophy|platinum] [--value 0..100]
+                                          [--device game|psmove] [--battery low|empty] [--no-log] [--notify-port 6969] [--json]
               ps5debugtoast --send-interactive --ip <HOST> --title <TEXT> [--subtitle <TEXT>]
                                                [--icon download] [--icon-type Predefined|Url]
                                                --action-name <TEXT> --action-url <URL> [--channel Downloads]
@@ -208,6 +219,21 @@ internal static class Program
         return EmitResult(res, json, string.IsNullOrEmpty(res.RawBody) ? "ps5_toastd.elf deployed" : res.RawBody);
     }
 
+    private static async Task<int> RunInstallPldmgrAsync(string[] args, bool json)
+    {
+        AppSettings s = SettingsStore.LoadSettings();
+        string ip = GetOpt(args, "--ip") ?? GetOpt(args, "--host") ?? s.SelectedConsoleHost;
+        if (!SecurityGuard.ValidateConsoleHost(ip, out string cleanHost, out string err))
+        {
+            Console.Error.WriteLine($"ERROR: {err} Pass --ip <PS5_IP>.");
+            return 2;
+        }
+
+        int pldmgrPort = GetInt(args, "--pldmgr-port", Ps5ToastDaemonClient.DefaultPayloadManagerPort);
+        ToastResult res = await Ps5ToastDaemonClient.InstallToPayloadManagerAsync(cleanHost, pldmgrPort).ConfigureAwait(false);
+        return EmitResult(res, json, string.IsNullOrEmpty(res.RawBody) ? "ps5_toastd.elf saved in Payload Manager" : res.RawBody);
+    }
+
     private static async Task<int> RunPingAsync(string[] args, bool json)
     {
         AppSettings s = SettingsStore.LoadSettings();
@@ -228,7 +254,7 @@ internal static class Program
 
         if (ping.Online)
         {
-            Console.WriteLine($"OK: {ping.DaemonName} v{ping.Version} on {cleanHost}:{ping.Port} ({ping.LatencyMs} ms, interactive={ping.SupportsInteractive})");
+            Console.WriteLine($"OK: {ping.DaemonName} v{ping.Version} on {cleanHost}:{ping.Port} ({ping.LatencyMs} ms, interactive={ping.SupportsInteractive}, nativeTrophy={ping.SupportsNativeTrophy}, nativeTemplates={ping.SupportsNativeTemplates})");
             return 0;
         }
         Console.Error.WriteLine($"FAIL: {cleanHost}:{ping.Port} -> {ping.RawMessage}");
@@ -281,6 +307,68 @@ internal static class Program
 
         ToastResult res = await ToastRouter.SendAsync(opts).ConfigureAwait(false);
         return EmitResult(res, json, $"sent to {ip}");
+    }
+
+    private static async Task<int> RunSendTrophyAsync(string[] args, bool json)
+    {
+        AppSettings s = SettingsStore.LoadSettings();
+        string ip = GetOpt(args, "--ip") ?? GetOpt(args, "--host") ?? s.SelectedConsoleHost;
+        string? title = GetOpt(args, "--title") ?? GetOpt(args, "--name");
+        if (string.IsNullOrWhiteSpace(title))
+        {
+            Console.Error.WriteLine("ERROR: --title is required.");
+            return 2;
+        }
+
+        string game = GetOpt(args, "--game") ?? GetOpt(args, "--subtitle") ?? GetOpt(args, "--sub") ?? "PS5 Debug Toast";
+        string grade = SecurityGuard.NormalizeTrophyGrade(GetOpt(args, "--grade") ?? SecurityGuard.InferTrophyGradeFromText(title, game));
+        int progress = GetIntRange(args, "--progress", 100, 0, 100);
+        string? iconUrl = GetOpt(args, "--icon-url");
+
+        var opts = new ToastRequestOptions
+        {
+            Host = ip,
+            ConsoleName = GetOpt(args, "--console-name") ?? s.SelectedConsoleName,
+            TcpNotifyPort = GetInt(args, "--notify-port", s.TcpNotifyPort),
+            Title = title,
+            Subtitle = game,
+            IsNativeTrophy = true,
+            TrophyGrade = grade,
+            TrophyProgress = progress,
+            TrophyIconUrl = iconUrl,
+            IsLogged = !HasFlag(args, "--no-log")
+        };
+
+        ToastResult res = await ToastRouter.SendAsync(opts).ConfigureAwait(false);
+        return EmitResult(res, json, $"native {grade} trophy sent to {ip}");
+    }
+
+    private static async Task<int> RunSendNativeAsync(string[] args, bool json)
+    {
+        AppSettings s = SettingsStore.LoadSettings();
+        string ip = GetOpt(args, "--ip") ?? GetOpt(args, "--host") ?? s.SelectedConsoleHost;
+        string tmpl = SecurityGuard.NormalizeNativeTemplate(GetOpt(args, "--template"));
+        var opts = new ToastRequestOptions
+        {
+            Host = ip,
+            ConsoleName = GetOpt(args, "--console-name") ?? s.SelectedConsoleName,
+            TcpNotifyPort = GetInt(args, "--notify-port", s.TcpNotifyPort),
+            IsNativeTemplate = true,
+            NativeTemplate = tmpl,
+            Title = GetOpt(args, "--title") ?? string.Empty,
+            Subtitle = GetOpt(args, "--subtitle") ?? GetOpt(args, "--sub") ?? string.Empty,
+            ExtraMessage = GetOpt(args, "--extra") ?? string.Empty,
+            NativeIcon = GetOpt(args, "--icon") ?? string.Empty,
+            ChannelType = GetOpt(args, "--channel") ?? "SystemFeedback",
+            SoundEffect = GetOpt(args, "--sound") ?? "default",
+            IndicatorValue = GetIntRange(args, "--value", 75, 0, 100),
+            DeviceType = GetOpt(args, "--device") ?? "game",
+            BatteryState = GetOpt(args, "--battery") ?? string.Empty,
+            IsLogged = !HasFlag(args, "--no-log")
+        };
+
+        ToastResult res = await ToastRouter.SendAsync(opts).ConfigureAwait(false);
+        return EmitResult(res, json, $"native '{tmpl}' toast sent to {ip}");
     }
 
     private static async Task<int> RunSendInteractiveAsync(string[] args, bool json)
@@ -546,5 +634,11 @@ internal static class Program
     {
         string? raw = GetOpt(args, name);
         return raw != null && int.TryParse(raw, out int v) && v is >= 1 and <= 65535 ? v : fallback;
+    }
+
+    private static int GetIntRange(string[] args, string name, int fallback, int min, int max)
+    {
+        string? raw = GetOpt(args, name);
+        return raw != null && int.TryParse(raw, out int v) ? Math.Clamp(v, min, max) : fallback;
     }
 }

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -14,6 +15,8 @@ public sealed class DaemonStatus
     public int LatencyMs { get; set; }
     public bool SupportsOrbisIcon { get; set; }
     public bool SupportsInteractive { get; set; }
+    public bool SupportsNativeTrophy { get; set; }
+    public bool SupportsNativeTemplates { get; set; }
     public bool SupportsShutdown { get; set; }
     public string RawMessage { get; set; } = string.Empty;
 }
@@ -26,9 +29,21 @@ public static class Ps5ToastDaemonClient
     public const int DefaultPingTimeoutMs = 1200;
     public const int DefaultToastTimeoutMs = 3000;
     public const int DefaultInteractiveTimeoutMs = 4000;
+    public const int DefaultPayloadManagerPort = 8084;
     public const int MaxReplyBytes = 4096;
 
     private static readonly int[] DeployPingBackoffMs = [150, 250, 400, 600, 800, 1000, 1200];
+
+    private static readonly HttpClient PayloadMgrClient = new(new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        UseProxy = false,
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+    })
+    {
+        Timeout = TimeSpan.FromSeconds(10),
+        MaxResponseContentBufferSize = SecurityGuard.MaxHttpResponseBytes
+    };
 
     public static PayloadFileInfo? TryGetDaemonElf() => PayloadLocator.TryLoadDaemonElf();
 
@@ -87,6 +102,8 @@ public static class Ps5ToastDaemonClient
                         string? c = cap.GetString();
                         if (c == "orbis_icon") status.SupportsOrbisIcon = true;
                         else if (c == "interactive_toast") status.SupportsInteractive = true;
+                        else if (c == "native_trophy") status.SupportsNativeTrophy = true;
+                        else if (c == "native_templates") status.SupportsNativeTemplates = true;
                         else if (c == "shutdown") status.SupportsShutdown = true;
                     }
                 }
@@ -269,6 +286,204 @@ public static class Ps5ToastDaemonClient
         }
     }
 
+    public static async Task<ToastResult> SendNativeTrophyAsync(
+        string host,
+        int port,
+        string trophyName,
+        string? gameOrSubtitle,
+        string grade,
+        int progress = 100,
+        string? iconUrl = null,
+        bool isLogged = true,
+        CancellationToken ct = default)
+    {
+        var sw = Stopwatch.StartNew();
+        string normGrade = SecurityGuard.NormalizeTrophyGrade(grade);
+        var result = new ToastResult
+        {
+            TransportUsed = $"Daemon:{port} (Native Trophy · {normGrade})",
+            SupportsNativeIcon = true,
+            IsNativeTrophy = true
+        };
+
+        var req = new DaemonTrophyRequest
+        {
+            Cmd = "trophy",
+            Message = trophyName,
+            SubMessage = gameOrSubtitle ?? string.Empty,
+            Grade = normGrade,
+            Progress = Math.Clamp(progress, 0, 100),
+            IconUrl = string.IsNullOrWhiteSpace(iconUrl) ? null : iconUrl,
+            IsLogged = isLogged
+        };
+        string line = JsonSerializer.Serialize(req, CoreJsonContext.Compact.DaemonTrophyRequest) + "\n";
+
+        try
+        {
+            TcpLineReply reply = await SendJsonLineAsync(
+                host, port, line, DefaultConnectTimeoutMs, DefaultInteractiveTimeoutMs, ct).ConfigureAwait(false);
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.RawBody = reply.Line ?? string.Empty;
+
+            if (reply.TimedOut)
+            {
+                result.Ok = false;
+                result.Err = $"Timed out waiting for ps5_toastd at {host}:{port}.";
+                return result;
+            }
+            if (reply.IoError || string.IsNullOrWhiteSpace(reply.Line))
+            {
+                result.Ok = false;
+                result.Err = $"No response from ps5_toastd at {host}:{port}. Deploy updated ps5_toastd.elf first.";
+                return result;
+            }
+
+            using JsonDocument doc = JsonDocument.Parse(reply.Line);
+            JsonElement root = doc.RootElement;
+            result.Ok = root.TryGetProperty("ok", out JsonElement okEl) && okEl.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("mode", out JsonElement modeEl) && modeEl.ValueKind == JsonValueKind.String)
+            {
+                string? mode = modeEl.GetString();
+                if (mode == "orbis_fallback")
+                {
+                    result.IconWarning = "libSceNotification unavailable; fell back to Orbis trophy toast.";
+                }
+                else if (mode == "orbis")
+                {
+                    result.IconWarning = "Running older ps5_toastd.elf without native_trophy support — re-deploy ps5_toastd.elf.";
+                }
+            }
+            if (!result.Ok)
+            {
+                string? errText = root.TryGetProperty("err", out JsonElement errEl) && errEl.ValueKind == JsonValueKind.String
+                    ? SecurityGuard.SanitizeText(errEl.GetString(), 180)
+                    : null;
+                int? retCode = root.TryGetProperty("ret", out JsonElement retEl) && retEl.ValueKind == JsonValueKind.Number && retEl.TryGetInt32(out int rv)
+                    ? rv
+                    : null;
+                result.Err = errText ?? (retCode.HasValue ? $"sceNotificationSend returned 0x{retCode.Value:X8} ({retCode.Value})." : "Native trophy rejected.");
+            }
+            return result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = ex.Message;
+            return result;
+        }
+    }
+
+    public static async Task<ToastResult> SendNativeTemplateAsync(
+        string host,
+        int port,
+        string template,
+        string title,
+        string? subtitle,
+        string? extraMessage = null,
+        string? icon = null,
+        string channelType = "SystemFeedback",
+        string soundEffect = "default",
+        int value = 50,
+        string device = "game",
+        string battery = "",
+        bool isLogged = true,
+        CancellationToken ct = default)
+    {
+        var sw = Stopwatch.StartNew();
+        string normTemplate = SecurityGuard.NormalizeNativeTemplate(template);
+        var result = new ToastResult
+        {
+            TransportUsed = $"Daemon:{port} (Native · {normTemplate})",
+            SupportsNativeIcon = true,
+            IsNativeTemplate = true
+        };
+
+        var req = new DaemonNativeRequest
+        {
+            Cmd = "native",
+            Template = normTemplate,
+            Message = title,
+            SubMessage = subtitle ?? string.Empty,
+            ExtraMessage = extraMessage ?? string.Empty,
+            Icon = string.IsNullOrWhiteSpace(icon) ? string.Empty : SecurityGuard.SanitizePredefinedIconName(icon),
+            ChannelType = SecurityGuard.NormalizeChannelType(channelType),
+            SoundEffect = SecurityGuard.NormalizeSoundEffect(soundEffect),
+            Value = Math.Clamp(value, 0, 100),
+            Device = SecurityGuard.NormalizeDeviceType(device),
+            Battery = SecurityGuard.NormalizeBatteryState(battery),
+            IsLogged = isLogged
+        };
+        string line = JsonSerializer.Serialize(req, CoreJsonContext.Compact.DaemonNativeRequest) + "\n";
+
+        try
+        {
+            TcpLineReply reply = await SendJsonLineAsync(
+                host, port, line, DefaultConnectTimeoutMs, DefaultInteractiveTimeoutMs, ct).ConfigureAwait(false);
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.RawBody = reply.Line ?? string.Empty;
+
+            if (reply.TimedOut)
+            {
+                result.Ok = false;
+                result.Err = $"Timed out waiting for ps5_toastd at {host}:{port}.";
+                return result;
+            }
+            if (reply.IoError || string.IsNullOrWhiteSpace(reply.Line))
+            {
+                result.Ok = false;
+                result.Err = $"No response from ps5_toastd at {host}:{port}. Deploy updated ps5_toastd.elf first.";
+                return result;
+            }
+
+            using JsonDocument doc = JsonDocument.Parse(reply.Line);
+            JsonElement root = doc.RootElement;
+            result.Ok = root.TryGetProperty("ok", out JsonElement okEl) && okEl.ValueKind == JsonValueKind.True;
+            if (root.TryGetProperty("mode", out JsonElement modeEl) && modeEl.ValueKind == JsonValueKind.String)
+            {
+                string? mode = modeEl.GetString();
+                if (mode == "orbis_fallback")
+                {
+                    result.IconWarning = "libSceNotification unavailable; fell back to Orbis toast.";
+                }
+                else if (mode == "orbis")
+                {
+                    result.IconWarning = "Running older ps5_toastd.elf without native_templates — re-deploy ps5_toastd.elf.";
+                }
+            }
+            if (!result.Ok)
+            {
+                string? errText = root.TryGetProperty("err", out JsonElement errEl) && errEl.ValueKind == JsonValueKind.String
+                    ? SecurityGuard.SanitizeText(errEl.GetString(), 180)
+                    : null;
+                int? retCode = root.TryGetProperty("ret", out JsonElement retEl) && retEl.ValueKind == JsonValueKind.Number && retEl.TryGetInt32(out int rv)
+                    ? rv
+                    : null;
+                result.Err = errText ?? (retCode.HasValue ? $"sceNotificationSend returned 0x{retCode.Value:X8} ({retCode.Value})." : "Native template rejected.");
+            }
+            return result;
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = ex.Message;
+            return result;
+        }
+    }
+
     public static async Task<ToastResult> StopDaemonAsync(string host, int port, CancellationToken ct = default)
     {
         var result = new ToastResult { TransportUsed = $"Daemon:{port}" };
@@ -302,10 +517,162 @@ public static class Ps5ToastDaemonClient
         return result;
     }
 
+    public static async Task<ToastResult> InstallToPayloadManagerAsync(
+        string host,
+        int pldmgrPort = DefaultPayloadManagerPort,
+        CancellationToken ct = default)
+    {
+        var sw = Stopwatch.StartNew();
+        var result = new ToastResult
+        {
+            TransportUsed = $"PayloadMgr:{pldmgrPort}",
+            SupportsNativeIcon = true
+        };
+
+        if (!SecurityGuard.ValidateConsoleHost(host, out string cleanHost, out string err))
+        {
+            result.Ok = false;
+            result.Err = err;
+            return result;
+        }
+        if (!SecurityGuard.ValidatePort(pldmgrPort, out err))
+        {
+            result.Ok = false;
+            result.Err = err;
+            return result;
+        }
+
+        PayloadFileInfo info = PayloadLocator.LoadDaemonElf();
+        string baseUrl = $"http://{cleanHost}:{pldmgrPort}";
+        string mode = "new";
+
+        // Step 1: check if ps5_toastd.elf already exists in Payload Manager (best-effort)
+        try
+        {
+            using var checkCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            checkCts.CancelAfter(2000);
+            using var checkReq = new HttpRequestMessage(
+                HttpMethod.Get,
+                $"{baseUrl}/manage:check?filename={Uri.EscapeDataString(PayloadLocator.DaemonElfName)}");
+            checkReq.Headers.TryAddWithoutValidation("X-PLDMGR-Request", "1");
+            checkReq.Headers.TryAddWithoutValidation("Origin", baseUrl);
+            using HttpResponseMessage checkResp = await PayloadMgrClient
+                .SendAsync(checkReq, checkCts.Token)
+                .ConfigureAwait(false);
+            if (checkResp.IsSuccessStatusCode)
+            {
+                string checkBody = await checkResp.Content.ReadAsStringAsync(checkCts.Token).ConfigureAwait(false);
+                if (!string.IsNullOrWhiteSpace(checkBody))
+                {
+                    using JsonDocument doc = JsonDocument.Parse(checkBody);
+                    JsonElement root = doc.RootElement;
+                    bool exists =
+                        (root.TryGetProperty("existing", out JsonElement exEl) && exEl.ValueKind == JsonValueKind.True) ||
+                        (root.TryGetProperty("file_exists", out JsonElement feEl) && feEl.ValueKind == JsonValueKind.True) ||
+                        (root.TryGetProperty("folder_exists", out JsonElement foEl) && foEl.ValueKind == JsonValueKind.True);
+                    if (exists)
+                    {
+                        mode = "replace";
+                    }
+                }
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // Default to mode=new if check endpoint is unavailable.
+        }
+
+        // Step 2: upload raw ELF binary via POST /manage:upload?filename=...&mode=<new|replace>
+        try
+        {
+            using var content = new ByteArrayContent(info.Bytes);
+            content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+            string uploadUrl = $"{baseUrl}/manage:upload?filename={Uri.EscapeDataString(PayloadLocator.DaemonElfName)}&mode={mode}";
+
+            using var uploadReq = new HttpRequestMessage(HttpMethod.Post, uploadUrl) { Content = content };
+            uploadReq.Headers.TryAddWithoutValidation("X-PLDMGR-Request", "1");
+            uploadReq.Headers.TryAddWithoutValidation("Origin", baseUrl);
+            using HttpResponseMessage uploadResp = await PayloadMgrClient
+                .SendAsync(uploadReq, ct)
+                .ConfigureAwait(false);
+            result.HttpStatus = (int)uploadResp.StatusCode;
+
+            if (!uploadResp.IsSuccessStatusCode)
+            {
+                string errBody = string.Empty;
+                try { errBody = await uploadResp.Content.ReadAsStringAsync(ct).ConfigureAwait(false); } catch { }
+                sw.Stop();
+                result.LatencyMs = (int)sw.ElapsedMilliseconds;
+                result.Ok = false;
+                string sanitized = SecurityGuard.SanitizeText(errBody, 140);
+                result.Err = string.IsNullOrEmpty(sanitized)
+                    ? $"Payload Manager rejected upload (HTTP {(int)uploadResp.StatusCode})."
+                    : $"Payload Manager rejected upload (HTTP {(int)uploadResp.StatusCode}): {sanitized}";
+                return result;
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = $"Failed uploading {info.FileName} to Payload Manager at {cleanHost}:{pldmgrPort}: {ex.Message}";
+            return result;
+        }
+
+        // Step 3: best-effort verify via GET /list_payloads
+        bool verified = false;
+        try
+        {
+            using var listCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            listCts.CancelAfter(2000);
+            using var listReq = new HttpRequestMessage(HttpMethod.Get, $"{baseUrl}/list_payloads");
+            listReq.Headers.TryAddWithoutValidation("X-PLDMGR-Request", "1");
+            using HttpResponseMessage listResp = await PayloadMgrClient
+                .SendAsync(listReq, listCts.Token)
+                .ConfigureAwait(false);
+            if (listResp.IsSuccessStatusCode)
+            {
+                string listBody = await listResp.Content.ReadAsStringAsync(listCts.Token).ConfigureAwait(false);
+                verified = listBody.Contains(PayloadLocator.DaemonElfName, StringComparison.OrdinalIgnoreCase);
+            }
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            // Non-fatal; upload already succeeded.
+        }
+
+        sw.Stop();
+        result.LatencyMs = (int)sw.ElapsedMilliseconds;
+        result.Ok = true;
+        result.RawBody = $"Saved {PayloadLocator.DaemonElfName} ({info.SizeFormatted}) in Payload Manager (:{pldmgrPort}, mode={mode}{(verified ? ", verified" : string.Empty)})";
+        return result;
+    }
+
+    public static Task<ToastResult> DeployDaemonElfAsync(
+        string host,
+        int elfPort,
+        int notifyPort,
+        CancellationToken ct = default)
+        => DeployDaemonElfAsync(host, elfPort, notifyPort, true, ct);
+
     public static async Task<ToastResult> DeployDaemonElfAsync(
         string host,
         int elfPort,
         int notifyPort,
+        bool alsoInstallToPayloadManager,
         CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
@@ -396,11 +763,28 @@ public static class Ps5ToastDaemonClient
             DaemonStatus ping = await PingAsync(host, notifyPort, 700, ct).ConfigureAwait(false);
             if (ping.Online)
             {
+                string body = $"Deployed ps5_toastd v{ping.Version} ({info.SizeFormatted}) on :{notifyPort}";
+                string? warn = portWarning;
+
+                if (alsoInstallToPayloadManager &&
+                    await Ps5LanDiscovery.TcpPortOpenAsync(host, DefaultPayloadManagerPort, 300, ct).ConfigureAwait(false))
+                {
+                    ToastResult pm = await InstallToPayloadManagerAsync(host, DefaultPayloadManagerPort, ct).ConfigureAwait(false);
+                    if (pm.Ok)
+                    {
+                        body += $" + saved in Payload Manager (:{DefaultPayloadManagerPort})";
+                    }
+                    else if (string.IsNullOrEmpty(warn))
+                    {
+                        warn = $"Daemon live, but saving to Payload Manager failed: {pm.Err}";
+                    }
+                }
+
                 sw.Stop();
                 result.Ok = true;
                 result.LatencyMs = (int)sw.ElapsedMilliseconds;
-                result.RawBody = $"Deployed ps5_toastd v{ping.Version} ({info.SizeFormatted}) on :{notifyPort}";
-                result.IconWarning = portWarning ?? string.Empty;
+                result.RawBody = body;
+                result.IconWarning = warn ?? string.Empty;
                 return result;
             }
         }

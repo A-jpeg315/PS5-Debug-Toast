@@ -25,8 +25,16 @@ public static class SecurityGuard
 
     public static readonly string[] AllowedChannels =
     [
-        "Downloads", "System", "Trophy", "Friends",
-        "Messages", "Party", "Capture", "Game"
+        "Downloads", "Uploads", "SystemFeedback", "SystemError",
+        "ServiceFeedback", "ServiceError", "Trophies", "FriendRequest",
+        "WhenFriendsGoOnline", "Messages", "Party", "GameInvites",
+        "Capture", "System", "Trophy", "Friends", "Game"
+    ];
+
+    public static readonly string[] AllowedNativeTemplates =
+    [
+        "message", "friend_request", "friend_online", "party",
+        "volume", "mix", "device", "icon_only", "custom_a", "custom_b"
     ];
 
     public static string SanitizeText(string? text, int maxLen)
@@ -109,6 +117,65 @@ public static class SecurityGuard
             }
         }
         return trimmed;
+    }
+
+    public static string NormalizeTrophyGrade(string? grade)
+    {
+        if (string.IsNullOrWhiteSpace(grade))
+        {
+            return "bronze";
+        }
+        string g = grade.Trim().ToLowerInvariant();
+        if (g is "platinum" or "plat" or "1") return "platinum";
+        if (g is "gold" or "2") return "gold";
+        if (g is "silver" or "3") return "silver";
+        return "bronze";
+    }
+
+    public static string InferTrophyGradeFromText(string? title, string? subtitle)
+    {
+        string combined = $"{title} {subtitle}";
+        if (combined.Contains("platinum", StringComparison.OrdinalIgnoreCase)) return "platinum";
+        if (combined.Contains("gold", StringComparison.OrdinalIgnoreCase)) return "gold";
+        if (combined.Contains("silver", StringComparison.OrdinalIgnoreCase)) return "silver";
+        if (combined.Contains("bronze", StringComparison.OrdinalIgnoreCase)) return "bronze";
+        return "gold";
+    }
+
+    public static string NormalizeNativeTemplate(string? tmpl)
+    {
+        if (string.IsNullOrWhiteSpace(tmpl)) return "custom_a";
+        string t = tmpl.Trim().ToLowerInvariant();
+        foreach (string allowed in AllowedNativeTemplates)
+        {
+            if (t == allowed) return allowed;
+        }
+        return "custom_a";
+    }
+
+    public static string NormalizeSoundEffect(string? sound)
+    {
+        if (string.IsNullOrWhiteSpace(sound)) return "default";
+        string s = sound.Trim().ToLowerInvariant();
+        if (s == "none") return "none";
+        if (s is "platinum" or "psfx_platinum_trophy_toast") return "platinum";
+        if (s is "trophy" or "psfx_trophy_toast") return "trophy";
+        return "default";
+    }
+
+    public static string NormalizeDeviceType(string? device)
+    {
+        if (string.IsNullOrWhiteSpace(device)) return "game";
+        return string.Equals(device.Trim(), "psmove", StringComparison.OrdinalIgnoreCase) ? "psmove" : "game";
+    }
+
+    public static string NormalizeBatteryState(string? battery)
+    {
+        if (string.IsNullOrWhiteSpace(battery)) return string.Empty;
+        string b = battery.Trim().ToLowerInvariant();
+        if (b is "low" or "battery_low") return "low";
+        if (b is "empty" or "battery_empty") return "empty";
+        return string.Empty;
     }
 
     public static string NormalizeChannelType(string? channel)
