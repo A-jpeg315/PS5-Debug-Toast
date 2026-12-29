@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-label="PS5 Debug Toast V1.0 — Standalone Notification Command Desk and Custom PS5 Daemon">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070D19"/>
+      <stop offset="55%" stop-color="#0E1D37"/>
+      <stop offset="100%" stop-color="#0A1324"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="76%" cy="46%" r="42%">
+      <stop offset="0%" stop-color="#0070D1" stop-opacity="0.34"/>
+      <stop offset="65%" stop-color="#0070D1" stop-opacity="0.06"/>
+      <stop offset="100%" stop-color="#0070D1" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accentLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0070D1"/>
+      <stop offset="65%" stop-color="#3898FF"/>
+      <stop offset="100%" stop-color="#3898FF" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="toastBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B2638" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#131B29" stop-opacity="0.96"/>
+    </linearGradient>
+    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M 40 0 L 0 0 0 40" fill="none" stroke="#FFFFFF" stroke-opacity="0.035" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="280" rx="14" fill="url(#bg)"/>
+  <rect width="1200" height="280" rx="14" fill="url(#grid)"/>
+  <rect width="1200" height="280" rx="14" fill="url(#glow)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="278.5" rx="13.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="1.5"/>
+
+  <!-- Left brand lockup -->
+  <g transform="translate(64, 58)">
+    <!-- Cobalt emblem -->
+    <rect x="0" y="0" width="44" height="44" rx="10" fill="#0070D1"/>
+    <rect x="0.5" y="0.5" width="43" height="43" rx="9.5" fill="none" stroke="#60AEFF" stroke-opacity="0.55"/>
+    <path d="M13 17 h18 a2 2 0 0 1 2 2 v8 a2 2 0 0 1 -2 2 h-11 l-4 4 v-4 h-3 a2 2 0 0 1 -2 -2 v-8 a2 2 0 0 1 2 -2 z" fill="none" stroke="#FFFFFF" stroke-width="2" stroke-linejoin="round"/>
+    <circle cx="19" cy="23" r="1.4" fill="#FFFFFF"/>
+    <circle cx="25" cy="23" r="1.4" fill="#FFFFFF"/>
+
+    <text x="60" y="29" font-family="Segoe UI, Inter, system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" letter-spacing="2.2" fill="#60AEFF">RELEASE V1.0</text>
+
+    <text x="0" y="106" font-family="Segoe UI, Inter, system-ui, -apple-system, sans-serif" font-size="52" font-weight="700" letter-spacing="-0.8" fill="#F8FAFC">PS5 Debug Toast</text>
+    <text x="0" y="138" font-family="Segoe UI, Inter, system-ui, -apple-system, sans-serif" font-size="19" font-weight="400" fill="#B8C7DC">Standalone Notification Command Desk &amp; Custom PS5 Daemon</text>
+    <rect x="0" y="158" width="420" height="3" rx="1.5" fill="url(#accentLine)"/>
+  </g>
+
+  <!-- Right live PS5 notification pill motif -->
+  <g transform="translate(768, 72)">
+    <rect x="0" y="0" width="372" height="136" rx="12" fill="url(#toastBg)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.2"/>
+
+    <!-- Trophy badge -->
+    <rect x="20" y="22" width="52" height="52" rx="12" fill="#FBBF24" fill-opacity="0.16" stroke="#FBBF24" stroke-opacity="0.35" stroke-width="1"/>
+    <path d="M46 35 l3.2 6.5 7.2 1 -5.2 5.1 1.2 7.2 -6.4 -3.4 -6.4 3.4 1.2 -7.2 -5.2 -5.1 7.2 -1 z" fill="none" stroke="#FBBF24" stroke-width="2" stroke-linejoin="round"/>
+
+    <!-- Toast copy -->
+    <text x="88" y="42" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="16" font-weight="600" fill="#F8FAFC">You have earned a trophy!</text>
+    <text x="88" y="64" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="13.5" fill="#CBD5E1">PS5 Debug Toast V1.0 · Native cxml://</text>
+
+    <!-- Interactive button chip -->
+    <rect x="20" y="88" width="332" height="30" rx="6" fill="#0070D1" fill-opacity="0.28" stroke="#2E8BFF" stroke-opacity="0.65" stroke-width="1"/>
+    <text x="186" y="108" text-anchor="middle" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12.5" font-weight="600" fill="#E2EFFF">Open Debug Settings</text>
+  </g>
+
+  <!-- Subtle bottom metadata chips -->
+  <g transform="translate(768, 224)" font-family="Consolas, Cascadia Mono, monospace" font-size="11.5" fill="#94A3B8">
+    <text x="0" y="12">FW 1.00–14.42</text>
+    <text x="116" y="12" fill="#475569">·</text>
+    <text x="132" y="12">TCP :6969</text>
+    <text x="218" y="12" fill="#475569">·</text>
+    <text x="234" y="12">ELF :9021 / :9020</text>
+  </g>
+</svg>
