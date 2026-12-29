@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
@@ -244,12 +245,11 @@ public static class DirectElfTransport
         {
             byte[] elfBytes = Ps5ElfBuilder.BuildToastElf(title, subtitle, iconUri);
 
-            using var client = new TcpClient { NoDelay = true };
-            using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
-            {
-                connectCts.CancelAfter(1500);
-                await client.ConnectAsync(host, port, connectCts.Token).ConfigureAwait(false);
-            }
+            using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            connectCts.CancelAfter(1500);
+            IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, connectCts.Token).ConfigureAwait(false);
+            using var client = new TcpClient(targetIp.AddressFamily) { NoDelay = true };
+            await client.ConnectAsync(targetIp, port, connectCts.Token).ConfigureAwait(false);
 
             using NetworkStream stream = client.GetStream();
             using (var writeCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
@@ -326,7 +326,22 @@ public static class Ps5UploadBridgeTransport
     {
         AllowAutoRedirect = false,
         UseProxy = false,
-        PooledConnectionLifetime = TimeSpan.FromMinutes(2)
+        PooledConnectionLifetime = TimeSpan.FromMinutes(2),
+        ConnectCallback = async (context, ct) =>
+        {
+            IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(context.DnsEndPoint.Host, ct).ConfigureAwait(false);
+            var socket = new Socket(targetIp.AddressFamily, SocketType.Stream, ProtocolType.Tcp) { NoDelay = true };
+            try
+            {
+                await socket.ConnectAsync(targetIp, context.DnsEndPoint.Port, ct).ConfigureAwait(false);
+                return new NetworkStream(socket, ownsSocket: true);
+            }
+            catch
+            {
+                socket.Dispose();
+                throw;
+            }
+        }
     })
     {
         Timeout = TimeSpan.FromMilliseconds(3500),

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text;
@@ -543,7 +544,26 @@ public static class Ps5ToastDaemonClient
         }
 
         PayloadFileInfo info = PayloadLocator.LoadDaemonElf();
-        string baseUrl = $"http://{cleanHost}:{pldmgrPort}";
+        IPAddress targetIp;
+        try
+        {
+            targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(cleanHost, ct).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = ex.Message;
+            return result;
+        }
+
+        string urlHost = targetIp.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{targetIp}]" : targetIp.ToString();
+        string baseUrl = $"http://{urlHost}:{pldmgrPort}";
         string mode = "new";
 
         // Step 1: check if ps5_toastd.elf already exists in Payload Manager (best-effort)
@@ -702,10 +722,11 @@ public static class Ps5ToastDaemonClient
         // Send ELF bytes with explicit write + EOF read timeouts (ps5_toastd detaches stdio right after listen())
         try
         {
-            using var client = new TcpClient { NoDelay = true };
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             connectCts.CancelAfter(3000);
-            await client.ConnectAsync(host, targetPort, connectCts.Token).ConfigureAwait(false);
+            IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, connectCts.Token).ConfigureAwait(false);
+            using var client = new TcpClient(targetIp.AddressFamily) { NoDelay = true };
+            await client.ConnectAsync(targetIp, targetPort, connectCts.Token).ConfigureAwait(false);
 
             using NetworkStream stream = client.GetStream();
             using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -805,12 +826,11 @@ public static class Ps5ToastDaemonClient
         int readTimeoutMs,
         CancellationToken ct)
     {
-        using var client = new TcpClient { NoDelay = true };
-        using (var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct))
-        {
-            connectCts.CancelAfter(connectTimeoutMs);
-            await client.ConnectAsync(host, port, connectCts.Token).ConfigureAwait(false);
-        }
+        using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        connectCts.CancelAfter(connectTimeoutMs);
+        IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, connectCts.Token).ConfigureAwait(false);
+        using var client = new TcpClient(targetIp.AddressFamily) { NoDelay = true };
+        await client.ConnectAsync(targetIp, port, connectCts.Token).ConfigureAwait(false);
 
         using NetworkStream stream = client.GetStream();
         using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(ct);

@@ -12,8 +12,15 @@ public sealed class SecurityGuardTests
     [InlineData("http://loopback:19113", false, false)] // SSRF bypass blocked
     [InlineData("http://198.51.100.50:19113", false, false)]
     [InlineData("http://198.51.100.50:19113", true, true)]
+    [InlineData("http://192.168.50.10:19113", true, true)]
+    [InlineData("http://[fd12:3456::1]:19113", true, true)]
+    [InlineData("http://ps5.local:19113", true, true)]
+    [InlineData("http://ps5.home.arpa:19113", true, true)]
     [InlineData("http://169.254.169.254/latest", true, false)] // cloud metadata blocked
+    [InlineData("http://[::ffff:169.254.169.254]:19113", true, false)] // IPv4-mapped metadata blocked
     [InlineData("http://8.8.8.8:19113", true, false)] // public IP blocked under Allow LAN
+    [InlineData("http://[::ffff:8.8.8.8]:19113", true, false)] // IPv4-mapped public IP blocked
+    [InlineData("http://example.com:19113", true, false)] // public DNS domain blocked under Allow LAN
     [InlineData("http://user:pass@127.0.0.1:19113", false, false)]
     [InlineData("http://127.0.0.1:19113?foo=bar", false, false)]
     [InlineData("http://127.0.0.1:19113#frag", false, false)]
@@ -25,9 +32,27 @@ public sealed class SecurityGuardTests
 
     [Theory]
     [InlineData("192.0.2.10", true)]
+    [InlineData("192.168.50.10", true)]
     [InlineData("10.0.0.5", true)]
+    [InlineData("172.16.4.20", true)]
+    [InlineData("127.0.0.1", true)]
     [InlineData("[::1]", true)]
+    [InlineData("[fd12:3456::1]", true)]
+    [InlineData("[fe80::1]", true)]
+    [InlineData("localhost", true)]
+    [InlineData("ps5", true)]
     [InlineData("ps5-dev.local", true)]
+    [InlineData("ps5.lan", true)]
+    [InlineData("ps5.home", true)]
+    [InlineData("ps5.home.arpa", true)]
+    [InlineData("8.8.8.8", false)]
+    [InlineData("1.1.1.1", false)]
+    [InlineData("169.254.169.254", false)]
+    [InlineData("::ffff:8.8.8.8", false)]
+    [InlineData("2606:4700::1111", false)]
+    [InlineData("example.com", false)]
+    [InlineData("google.com", false)]
+    [InlineData("loopback", false)]
     [InlineData("12345", false)] // integer shorthand rejected
     [InlineData("0.0.0.0", false)]
     [InlineData("255.255.255.255", false)]
@@ -38,6 +63,23 @@ public sealed class SecurityGuardTests
     public void ValidateConsoleHost_EnforcesRules(string host, bool expected)
     {
         Assert.Equal(expected, SecurityGuard.ValidateConsoleHost(host, out _, out _));
+    }
+
+    [Fact]
+    public async Task ResolveHomeNetworkAddressAsync_BlocksPublicAndTestNetAtConnectTime()
+    {
+        string[] blocked = ["8.8.8.8", "192.0.2.10", "198.51.100.50", "203.0.113.5", "169.254.169.254", "example.com"];
+        foreach (string host in blocked)
+        {
+            await Assert.ThrowsAsync<InvalidOperationException>(() => SecurityGuard.ResolveHomeNetworkAddressAsync(host));
+        }
+
+        string[] allowed = ["127.0.0.1", "192.168.50.10", "10.0.0.5", "172.16.4.20", "::1", "fd12:3456::1"];
+        foreach (string host in allowed)
+        {
+            System.Net.IPAddress resolved = await SecurityGuard.ResolveHomeNetworkAddressAsync(host);
+            Assert.True(SecurityGuard.IsHomeNetworkAddress(resolved, allowDocumentationTestNet: false));
+        }
     }
 
     [Theory]

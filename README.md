@@ -114,6 +114,9 @@ cd ps5debugtoast-V1.0-linux-x64
 | **`etaHEN` *(older FW only)*** | **Skip on ElNino** | Compatible on older firmwares where etaHEN is used; **avoid on ElNino `14.00–14.42`**. |
 | **`CustomPSNotify` (JS)** | Same port | Drop-in replacement on `:6969`. Run only one per port or pass a custom port arg. |
 
+> [!NOTE]
+> **Home-network-only security:** Both the Windows/Linux apps and `ps5_toastd.elf` strictly block public internet IPs/domains and DNS rebinding — see [SECURITY.md](SECURITY.md) for details, checksums, and VirusTotal status.
+
 <p align="center"><img src="docs/artwork/section-wave.svg" width="100%" alt=""></p>
 
 <a id="deep-dives"></a>

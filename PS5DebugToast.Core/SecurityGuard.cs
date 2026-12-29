@@ -343,8 +343,9 @@ public static class SecurityGuard
         bool isIp = IPAddress.TryParse(host, out IPAddress? parsedIp);
         if (isIp && parsedIp != null)
         {
-            isLoopback = IPAddress.IsLoopback(parsedIp);
-            if (!isLoopback && IsCloudMetadataOrBlocked(parsedIp))
+            IPAddress normIp = parsedIp.IsIPv4MappedToIPv6 ? parsedIp.MapToIPv4() : parsedIp;
+            isLoopback = IPAddress.IsLoopback(normIp);
+            if (!isLoopback && IsCloudMetadataOrBlocked(normIp))
             {
                 error = "Blocked link-local metadata address in Engine URL.";
                 return false;
@@ -357,10 +358,21 @@ public static class SecurityGuard
             return false;
         }
 
-        if (!isLoopback && allowNonLoopback && isIp && parsedIp != null && !IsPrivateLanAddress(parsedIp))
+        if (!isLoopback && allowNonLoopback)
         {
-            error = "Allow LAN engine only permits private RFC1918 / ULA LAN addresses.";
-            return false;
+            if (isIp && parsedIp != null)
+            {
+                if (!IsHomeNetworkAddress(parsedIp, allowDocumentationTestNet: true))
+                {
+                    error = "Allow LAN engine only permits private home-network RFC1918 / ULA / link-local IPv6 addresses.";
+                    return false;
+                }
+            }
+            else if (!IsLocalHostname(host))
+            {
+                error = "Public hostnames are blocked in Engine URL. Use a private LAN IP, localhost, single-label name, or .local/.lan/.home/.home.arpa.";
+                return false;
+            }
         }
 
         normalized = (uri.GetLeftPart(UriPartial.Authority) + uri.AbsolutePath).TrimEnd('/');
@@ -416,14 +428,88 @@ public static class SecurityGuard
                 }
             }
 
+            if (!IsHomeNetworkAddress(ip, allowDocumentationTestNet: true))
+            {
+                error = "Only private home-network / loopback addresses are allowed.";
+                return false;
+            }
+
             cleaned = ip.ToString();
             error = string.Empty;
             return true;
         }
 
-        if (trimmed.Contains(".."))
+        if (!IsLocalHostname(trimmed))
         {
-            error = "Invalid console hostname.";
+            error = "Public or invalid console hostname blocked. Use a private LAN IP, localhost, single-label name, or .local/.lan/.home/.home.arpa.";
+            return false;
+        }
+
+        cleaned = trimmed;
+        error = string.Empty;
+        return true;
+    }
+
+    public static bool IsHomeNetworkAddress(IPAddress ip, bool allowDocumentationTestNet = false)
+    {
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
+
+        if (ip.AddressFamily == AddressFamily.InterNetwork)
+        {
+            byte[] b = ip.GetAddressBytes();
+            if (b[0] == 0) return false;                               // 0.0.0.0/8 unspecified
+            if (b[0] == 169 && b[1] == 254) return false;              // 169.254.0.0/16 link-local / cloud metadata
+            if (b[0] >= 224) return false;                             // multicast, reserved, broadcast
+            if (b[0] == 127) return true;                              // 127.0.0.0/8 loopback
+            if (b[0] == 10) return true;                               // 10.0.0.0/8 RFC 1918
+            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;  // 172.16.0.0/12 RFC 1918
+            if (b[0] == 192 && b[1] == 168) return true;               // 192.168.0.0/16 RFC 1918
+            if (allowDocumentationTestNet)
+            {
+                if (b[0] == 192 && b[1] == 0 && b[2] == 2) return true;
+                if (b[0] == 198 && b[1] == 51 && b[2] == 100) return true;
+                if (b[0] == 203 && b[1] == 0 && b[2] == 113) return true;
+            }
+            return false;
+        }
+
+        if (ip.AddressFamily == AddressFamily.InterNetworkV6)
+        {
+            if (ip.Equals(IPAddress.IPv6Any) || ip.IsIPv6Multicast)
+            {
+                return false;
+            }
+            if (IPAddress.IsLoopback(ip))
+            {
+                return true;
+            }
+            byte[] b = ip.GetAddressBytes();
+            if ((b[0] & 0xFE) == 0xFC) return true;                    // fc00::/7 ULA
+            if (b[0] == 0xFE && (b[1] & 0xC0) == 0x80) return true;    // fe80::/10 link-local
+            return false;
+        }
+
+        return false;
+    }
+
+    public static bool IsLocalHostname(string host)
+    {
+        if (string.IsNullOrWhiteSpace(host))
+        {
+            return false;
+        }
+
+        string trimmed = host.Trim();
+        if (trimmed.Length > 253 || trimmed.Contains("..", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        if (string.Equals(trimmed, "loopback", StringComparison.OrdinalIgnoreCase))
+        {
             return false;
         }
 
@@ -432,22 +518,74 @@ public static class SecurityGuard
         {
             if (label.Length is < 1 or > 63 || label.StartsWith('-') || label.EndsWith('-'))
             {
-                error = "Invalid DNS label in console hostname.";
                 return false;
             }
             foreach (char c in label)
             {
                 if (!char.IsAsciiLetterOrDigit(c) && c != '-')
                 {
-                    error = "PS5 console host contains invalid characters.";
                     return false;
                 }
             }
         }
 
-        cleaned = trimmed;
-        error = string.Empty;
-        return true;
+        if (string.Equals(trimmed, "localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (labels.Length == 1)
+        {
+            return true;
+        }
+
+        return trimmed.EndsWith(".local", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.EndsWith(".lan", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.EndsWith(".home", StringComparison.OrdinalIgnoreCase) ||
+               trimmed.EndsWith(".home.arpa", StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>Validates and resolves a console host, failing closed if any address is outside home-network ranges (blocks DNS rebinding &amp; TEST-NET at connect time).</summary>
+    public static async Task<IPAddress> ResolveHomeNetworkAddressAsync(string host, CancellationToken ct = default)
+    {
+        if (!ValidateConsoleHost(host, out string cleanHost, out string error))
+        {
+            throw new InvalidOperationException(error);
+        }
+
+        if (IPAddress.TryParse(cleanHost, out IPAddress? literalIp))
+        {
+            IPAddress norm = literalIp.IsIPv4MappedToIPv6 ? literalIp.MapToIPv4() : literalIp;
+            if (!IsHomeNetworkAddress(norm, allowDocumentationTestNet: false))
+            {
+                throw new InvalidOperationException($"Blocked non-home-network address '{norm}'.");
+            }
+            return norm;
+        }
+
+        IPAddress[] addresses = await Dns.GetHostAddressesAsync(cleanHost, ct).ConfigureAwait(false);
+        if (addresses.Length == 0)
+        {
+            throw new InvalidOperationException($"Could not resolve home-network host '{cleanHost}'.");
+        }
+
+        IPAddress? preferred = null;
+        foreach (IPAddress raw in addresses)
+        {
+            IPAddress addr = raw.IsIPv4MappedToIPv6 ? raw.MapToIPv4() : raw;
+            if (!IsHomeNetworkAddress(addr, allowDocumentationTestNet: false))
+            {
+                throw new InvalidOperationException(
+                    $"Blocked host '{cleanHost}' because it resolved to non-home-network address '{addr}'.");
+            }
+            if (preferred == null ||
+                (preferred.AddressFamily != AddressFamily.InterNetwork && addr.AddressFamily == AddressFamily.InterNetwork))
+            {
+                preferred = addr;
+            }
+        }
+
+        return preferred!;
     }
 
     public static bool ValidateIconUri(string? icon, out string cleaned, out string error)
@@ -594,32 +732,14 @@ public static class SecurityGuard
 
     private static bool IsCloudMetadataOrBlocked(IPAddress ip)
     {
+        if (ip.IsIPv4MappedToIPv6)
+        {
+            ip = ip.MapToIPv4();
+        }
         if (ip.AddressFamily == AddressFamily.InterNetwork)
         {
             byte[] b = ip.GetAddressBytes();
             return b[0] == 169 && b[1] == 254;
-        }
-        return false;
-    }
-
-    private static bool IsPrivateLanAddress(IPAddress ip)
-    {
-        if (ip.AddressFamily == AddressFamily.InterNetwork)
-        {
-            byte[] b = ip.GetAddressBytes();
-            if (b[0] == 10) return true;
-            if (b[0] == 172 && b[1] >= 16 && b[1] <= 31) return true;
-            if (b[0] == 192 && b[1] == 168) return true;
-            // RFC 5737 TEST-NET ranges (safe documentation/unit-test addresses)
-            if (b[0] == 192 && b[1] == 0 && b[2] == 2) return true;
-            if (b[0] == 198 && b[1] == 51 && b[2] == 100) return true;
-            if (b[0] == 203 && b[1] == 0 && b[2] == 113) return true;
-            return false;
-        }
-        if (ip.AddressFamily == AddressFamily.InterNetworkV6)
-        {
-            byte[] b = ip.GetAddressBytes();
-            return (b[0] & 0xFE) == 0xFC; // fc00::/7 ULA
         }
         return false;
     }

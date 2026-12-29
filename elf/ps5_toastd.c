@@ -3,6 +3,7 @@
  * Part of PS5 Debug Toast V1.0 (GPL-3.0-or-later component; links ps5-payload-dev/sdk)
  *
  * Protocol: TCP JSON-line server on INADDR_ANY:6969 (override via argv[1])
+ * Home-network guard: accepts IPv4 peers only from loopback, RFC 1918, or 169.254.0.0/16.
  *   1. Native-icon Orbis toast (backwards-compatible with v3.0):
  *      {"message":"Title","subMessage":"Subtitle","icon":"cxml://psnotification/tex_default_icon_trophy"}
  *      -> {"ok":true,"mode":"orbis","icon":true,"ret":0}\n
@@ -100,6 +101,17 @@ static OrbisNotificationRequest g_notif_req;
 #endif
 static char g_tmpl_buf[4096];
 static uint32_t g_notif_seq = 0;
+
+static bool is_home_network_ipv4(uint32_t ip_host) {
+    uint8_t a = (uint8_t)((ip_host >> 24) & 0xFFu);
+    uint8_t b = (uint8_t)((ip_host >> 16) & 0xFFu);
+    if (a == 127u) return true;                             /* 127.0.0.0/8 loopback */
+    if (a == 10u) return true;                              /* 10.0.0.0/8 RFC 1918 */
+    if (a == 172u && b >= 16u && b <= 31u) return true;     /* 172.16.0.0/12 RFC 1918 */
+    if (a == 192u && b == 168u) return true;                /* 192.168.0.0/16 RFC 1918 */
+    if (a == 169u && b == 254u) return true;                /* 169.254.0.0/16 link-local */
+    return false;
+}
 
 /* ── Portable Character & UTF-8 Helpers ─────────────────────────────────── */
 
@@ -1669,7 +1681,10 @@ int main(int argc, char **argv) {
 
         int consecutive_errors = 0;
         while (g_running) {
-            int cli = accept(srv, NULL, NULL);
+            struct sockaddr_in peer;
+            socklen_t peer_len = sizeof(peer);
+            memset(&peer, 0, sizeof(peer));
+            int cli = accept(srv, (struct sockaddr *)&peer, &peer_len);
             if (cli < 0) {
                 if (!g_running) {
                     break;
@@ -1685,6 +1700,18 @@ int main(int argc, char **argv) {
                     break;
                 }
                 usleep(100000);
+                continue;
+            }
+
+            if (peer_len < (socklen_t)sizeof(peer) ||
+                peer.sin_family != AF_INET ||
+                !is_home_network_ipv4(ntohl(peer.sin_addr.s_addr))) {
+                char peer_ip[INET_ADDRSTRLEN] = "unknown";
+                if (peer.sin_family == AF_INET) {
+                    inet_ntop(AF_INET, &peer.sin_addr, peer_ip, sizeof(peer_ip));
+                }
+                klog_printf("ps5_toastd: rejected non-home-network peer %s\n", peer_ip);
+                close(cli);
                 continue;
             }
 
@@ -1823,7 +1850,32 @@ int main(void) {
     }
     if (build_native_template(g_tmpl_buf, sizeof(g_tmpl_buf), "nope", "T", "S", "", "", "", "", 50, "game", "", 1u, 1700000000, 0) != -2) return 55;
 
-    printf("OK: ps5_toastd host test passed (depth-aware JSON, UTF-16 surrogates, UTF-8 trim, URI/traversal guards, overlay-safe timestamps & templates, InteractiveToastTemplateB=%d B, ToastTemplateB=%d B, InteractiveToastTrophy=%d B, 10 safe native scenarios verified)\n", len1, len2, tlen_p);
+    /* 11. Home-network IPv4 peer allowlist */
+    static const uint32_t kAllowedIps[] = {
+        0x7F000001u, /* 127.0.0.1 */
+        0x0A000005u, /* 10.0.0.5 */
+        0xAC100001u, /* 172.16.0.1 */
+        0xAC1FFFFEu, /* 172.31.255.254 */
+        0xC0A8320Au, /* 192.168.50.10 */
+        0xA9FE0C22u  /* 169.254.12.34 */
+    };
+    static const uint32_t kRejectedIps[] = {
+        0x00000000u, /* 0.0.0.0 */
+        0x08080808u, /* 8.8.8.8 */
+        0x01010101u, /* 1.1.1.1 */
+        0xAC0FFFFFu, /* 172.15.255.255 */
+        0xAC200001u, /* 172.32.0.1 */
+        0xC000020Au, /* 192.0.2.10 (TEST-NET) */
+        0xE0000001u  /* 224.0.0.1 (multicast) */
+    };
+    for (size_t i = 0; i < sizeof(kAllowedIps) / sizeof(kAllowedIps[0]); i++) {
+        if (!is_home_network_ipv4(kAllowedIps[i])) return 90 + (int)i;
+    }
+    for (size_t i = 0; i < sizeof(kRejectedIps) / sizeof(kRejectedIps[0]); i++) {
+        if (is_home_network_ipv4(kRejectedIps[i])) return 100 + (int)i;
+    }
+
+    printf("OK: ps5_toastd host test passed (depth-aware JSON, UTF-16 surrogates, UTF-8 trim, URI/traversal guards, home-network IPv4 filter, overlay-safe timestamps & templates, InteractiveToastTemplateB=%d B, ToastTemplateB=%d B, InteractiveToastTrophy=%d B, 10 safe native scenarios verified)\n", len1, len2, tlen_p);
     return 0;
 }
 

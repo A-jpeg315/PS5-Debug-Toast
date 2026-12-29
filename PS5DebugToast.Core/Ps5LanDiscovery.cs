@@ -111,10 +111,11 @@ public static class Ps5LanDiscovery
     {
         try
         {
-            using var client = new TcpClient();
             using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeoutCts.CancelAfter(timeoutMs);
-            await client.ConnectAsync(host, port, timeoutCts.Token).ConfigureAwait(false);
+            IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, timeoutCts.Token).ConfigureAwait(false);
+            using var client = new TcpClient(targetIp.AddressFamily);
+            await client.ConnectAsync(targetIp, port, timeoutCts.Token).ConfigureAwait(false);
             return client.Connected;
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -431,13 +432,8 @@ public static class Ps5LanDiscovery
     {
         try
         {
-            IPAddress? ip = null;
-            if (!IPAddress.TryParse(host, out ip) || ip.AddressFamily != AddressFamily.InterNetwork)
-            {
-                IPAddress[] addrs = await Dns.GetHostAddressesAsync(host, ct).ConfigureAwait(false);
-                ip = addrs.FirstOrDefault(a => a.AddressFamily == AddressFamily.InterNetwork);
-            }
-            if (ip == null)
+            IPAddress ip = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, ct).ConfigureAwait(false);
+            if (ip.AddressFamily != AddressFamily.InterNetwork)
             {
                 return null;
             }
@@ -622,11 +618,11 @@ public static class Ps5LanDiscovery
                     {
                         continue;
                     }
-                    byte[] b = ua.Address.GetAddressBytes();
-                    if (b[0] == 169 && b[1] == 254)
+                    if (!SecurityGuard.IsHomeNetworkAddress(ua.Address, allowDocumentationTestNet: false))
                     {
                         continue;
                     }
+                    byte[] b = ua.Address.GetAddressBytes();
                     string p = $"{b[0]}.{b[1]}.{b[2]}";
                     if (!prefixes.Contains(p))
                     {
