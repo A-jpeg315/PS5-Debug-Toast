@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#elnino-notice"><img alt="ElNino 14.00–14.42 · No HEN" src="https://img.shields.io/badge/ElNino-14.00--14.42%20(No%20HEN)-F59E0B?style=flat-square&amp;labelColor=0B1220"></a>
   <a href="#firmware-spectrum--coexistence"><img alt="Tested FW 14.40" src="https://img.shields.io/badge/Tested-FW%2014.40-22C55E?style=flat-square&amp;labelColor=0B1220"></a>
-  <a href="#downloads"><img alt="Release V1.0" src="https://img.shields.io/badge/Release-V1.0-0070D1?style=flat-square&amp;labelColor=0B1220"></a>
+  <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1"><img alt="Pre-Release V1.0.2-pre.1" src="https://img.shields.io/badge/Pre--Release-V1.0.2--pre.1-F59E0B?style=flat-square&amp;labelColor=0B1220"></a>
   <a href="#verified-linux-matrix"><img alt="Linux Verified" src="https://img.shields.io/badge/Linux-5%2F5%20Verified-6366F1?style=flat-square&amp;labelColor=0B1220"></a>
   <a href="#license--credits"><img alt="License MIT / GPLv3" src="https://img.shields.io/badge/License-MIT%20%2F%20GPLv3-38BDF8?style=flat-square&amp;labelColor=0B1220"></a>
 </p>
@@ -20,6 +20,10 @@
 </p>
 
 <a id="elnino-notice"></a>
+
+> [!IMPORTANT]
+> **Download the [V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1).**
+> Earlier public releases (`V1.0` and `V1.0.1`) have been removed because they were non-functioning. Use **[V1.0.2-pre.1](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)** for the latest fixes, UI redesign, and updated PS5 ELFs.
 
 > [!WARNING]
 > **Using [ElNino (`BreadJS/elnino`)](https://github.com/BreadJS/elnino) (FW 14.00–14.42)? Do NOT load a HEN.**
@@ -42,15 +46,15 @@
   <tr>
     <td valign="top">
       <ol>
-        <li>Download &amp; extract <strong><code>PS5DebugToast-V1.0-win-x64.zip</code></strong>.</li>
+        <li>Download &amp; extract <strong><code>PS5DebugToast-V1.0.1-win-x64.zip</code></strong> from the <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1"><strong>V1.0.2-pre.1 pre-release</strong></a>.</li>
         <li>Double-click <strong><code>PS5DebugToast.exe</code></strong> in the root folder <em>(keep <code>app\</code> &amp; <code>payloads\</code> beside it)</em>.</li>
         <li>Requires <strong>.NET 10 Desktop Runtime</strong> &amp; <strong>Windows App Runtime 1.8</strong>.</li>
       </ol>
       <sub>Headless CLI lives cleanly at <code>cli\ps5debugtoast.exe</code>.</sub>
     </td>
     <td valign="top">
-      <pre><code>tar -xzf ps5debugtoast-V1.0-linux-x64.tar.gz
-cd ps5debugtoast-V1.0-linux-x64
+      <pre><code>tar -xzf ps5debugtoast-V1.0.1-linux-x64.tar.gz
+cd ps5debugtoast-V1.0.1-linux-x64
 ./install-linux.sh          # rootless ~/.local
 # or: sudo ./install-linux.sh --system</code></pre>
       <sub>Zero <code>.NET SDK</code> or <code>libicu</code> required. SteamOS read-only rootfs friendly.</sub>
@@ -62,7 +66,7 @@ cd ps5debugtoast-V1.0-linux-x64
 
 1. Run **[ElNino](https://github.com/BreadJS/elnino)** in the PS5 browser so **`elfldr` (TCP `:9021`)** is listening — **skip HENs** (`etaHEN` is unnecessary on ElNino and can break payloads).
 2. In **PS5 Debug Toast**, enter your PS5 IP (or click **Scan LAN** in **Console &amp; Daemon**).
-3. Click **Deploy to PS5** (pushes `payloads/ps5_toastd.elf` to `:9021`) — or inject `ps5_toastd-v1.0.0-ps5.elf` manually with any sender — then click **Test Orbis** or **Test Interactive**.
+3. Click **Deploy to PS5** (pushes `payloads/ps5_toastd.elf` to `:9021`) — or inject `ps5_toastd-v1.0.1-ps5.elf` manually with any sender — then click **Test Orbis** or **Test Interactive**.
 
 <p align="center"><img src="docs/artwork/section-wave.svg" width="100%" alt=""></p>
 
@@ -128,19 +132,19 @@ cd ps5debugtoast-V1.0-linux-x64
 
 <br>
 
-**Windows (`PS5DebugToast-V1.0-win-x64.zip`):**
+**Windows (`PS5DebugToast-V1.0.1-win-x64.zip`):**
 ```text
-PS5DebugToast-V1.0-win-x64/
-├── PS5DebugToast.exe          # 29 KB native Win32 launcher (only .exe in root)
+PS5DebugToast-V1.0.1-win-x64/
+├── PS5DebugToast.exe          # 30 KB native Win32 launcher (only .exe in root)
 ├── payloads/                  # ps5_toastd.elf, ps5_toast_oneshot.elf, C sources & GPLv3
 ├── cli/
 │   └── ps5debugtoast.exe      # Headless single-file CLI for OBS, Stream Deck & scripts
 └── app/                       # WinUI 3 app & runtime DLLs (leave untouched)
 ```
 
-**Linux (`ps5debugtoast-V1.0-linux-x64.tar.gz` / `linux-arm64.tar.gz`):**
+**Linux (`ps5debugtoast-V1.0.1-linux-x64.tar.gz` / `linux-arm64.tar.gz`):**
 ```text
-ps5debugtoast-V1.0-linux-x64/
+ps5debugtoast-V1.0.1-linux-x64/
 ├── bin/
 │   ├── ps5debugtoast          # Single-file trimmed CLI
 │   └── ps5debugtoast-desktop  # Single-file Avalonia Fluent Dark GUI
@@ -218,16 +222,18 @@ dotnet test PS5DebugToast.Tests -c Release
 
 </details>
 
-## Downloads
+## Downloads (Pre-Release)
+
+> Grab the latest builds from the **[V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)**. Earlier public releases have been removed.
 
 | Asset | Platform / Purpose | Size |
 | :--- | :--- | :---: |
-| [PS5DebugToast-V1.0-win-x64.zip](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0/PS5DebugToast-V1.0-win-x64.zip) | Windows 11 root launcher (`PS5DebugToast.exe`) + WinUI 3 + CLI | `17.9 MB` |
-| [ps5debugtoast-V1.0-linux-x64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0/ps5debugtoast-V1.0-linux-x64.tar.gz) | Linux x64 Avalonia Desktop + single-file CLI | `47.9 MB` |
-| [ps5debugtoast-V1.0-linux-arm64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0/ps5debugtoast-V1.0-linux-arm64.tar.gz) | Linux ARM64 (`aarch64`) Avalonia Desktop + CLI | `45.3 MB` |
-| [ps5_toastd-v1.0.0-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0/ps5_toastd-v1.0.0-ps5.elf) | Persistent TCP `:6969` PS5 daemon (GPLv3) | `132 KB` |
-| [ps5_toast_oneshot-v1.0.0-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0/ps5_toast_oneshot-v1.0.0-ps5.elf) | Dual-ABI `:9020`/`:9021` one-shot template (GPLv3) | `103 KB` |
-| [SHA256SUMS.txt](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0/SHA256SUMS.txt) | LF-normalized SHA-256 verification sums | `494 B` |
+| [PS5DebugToast-V1.0.1-win-x64.zip](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/PS5DebugToast-V1.0.1-win-x64.zip) | Windows 11 root launcher (`PS5DebugToast.exe`) + WinUI 3 + CLI | `18.1 MB` |
+| [ps5debugtoast-V1.0.1-linux-x64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5debugtoast-V1.0.1-linux-x64.tar.gz) | Linux x64 Avalonia Desktop + single-file CLI | `48.1 MB` |
+| [ps5debugtoast-V1.0.1-linux-arm64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5debugtoast-V1.0.1-linux-arm64.tar.gz) | Linux ARM64 (`aarch64`) Avalonia Desktop + CLI | `45.5 MB` |
+| [ps5_toastd-v1.0.1-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5_toastd-v1.0.1-ps5.elf) | Persistent TCP `:6969` PS5 daemon (GPLv3) | `198 KB` |
+| [ps5_toast_oneshot-v1.0.1-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5_toast_oneshot-v1.0.1-ps5.elf) | Dual-ABI `:9020`/`:9021` one-shot template (GPLv3) | `86 KB` |
+| [SHA256SUMS.txt](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/SHA256SUMS.txt) | LF-normalized SHA-256 verification sums | `500 B` |
 
 <p align="center"><img src="docs/artwork/section-wave.svg" width="100%" alt=""></p>
 
@@ -243,7 +249,7 @@ Built with [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk), [ElNin
 
 <p align="center">
   <strong>&#x2014; <a href="https://github.com/A-jpeg315">A-jpeg315</a></strong> &nbsp;&#x2022;&nbsp;
-  <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0">Release V1.0</a> &nbsp;&#x2022;&nbsp;
+  <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1">Pre-Release V1.0.2-pre.1</a> &nbsp;&#x2022;&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;&#x2022;&nbsp;
   <a href="SECURITY.md">Security</a> &nbsp;&#x2022;&nbsp;
   <a href="LICENSE">MIT</a> / <a href="elf/LICENSE">GPLv3</a>
