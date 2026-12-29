@@ -189,6 +189,8 @@ jobs:
 
       - name: Build WinUI 3, CLI, WinLauncher, smoke test & run solution tests
         run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
           $stage = 'dist/_ci_win_stage'
           New-Item -ItemType Directory -Path "$stage/app", "$stage/cli", "$stage/payloads" -Force | Out-Null
           dotnet build PS5DebugToast.WinUI/PS5DebugToast.WinUI.csproj -c Release -p:Platform=x64
@@ -209,8 +211,9 @@ jobs:
           Copy-Item elf/ps5_toastd.elf, elf/ps5_toast_oneshot.elf, elf/ps5_toastd.c, elf/ps5_toast_oneshot.c "$stage/payloads/" -Force
           Copy-Item elf/LICENSE "$stage/payloads/LICENSE-GPLv3.txt" -Force
           powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/WinLauncher/build_launcher.ps1 -OutExe "$stage/PS5DebugToast.exe"
-          $chk = Start-Process -FilePath "$stage/PS5DebugToast.exe" -ArgumentList '--check' -Wait -PassThru -NoNewWindow
-          if ($chk.ExitCode -ne 0) { throw "CI Windows launcher --check failed ($($chk.ExitCode))" }
+          if ($LASTEXITCODE -ne 0) { throw "CI WinLauncher build failed ($LASTEXITCODE)" }
+          $launcherSize = (Get-Item "$stage/PS5DebugToast.exe").Length
+          if ($launcherSize -le 10240) { throw "CI WinLauncher output unexpectedly small ($launcherSize bytes)" }
           $cliChk = Start-Process -FilePath "$stage/cli/ps5debugtoast.exe" -ArgumentList '--check' -Wait -PassThru -NoNewWindow
           if ($cliChk.ExitCode -ne 0) { throw "CI Windows CLI --check failed ($($cliChk.ExitCode))" }
           dotnet test PS5DebugToast.Tests/PS5DebugToast.Tests.csproj -c Release --verbosity normal

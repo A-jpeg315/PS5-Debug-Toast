@@ -5,6 +5,7 @@
 #define _UNICODE
 #endif
 #define WIN32_LEAN_AND_MEAN
+#include <stddef.h>
 #include <windows.h>
 
 static size_t wlen(const wchar_t *s) {

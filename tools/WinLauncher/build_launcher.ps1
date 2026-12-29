@@ -56,13 +56,19 @@ if (-not [string]::IsNullOrWhiteSpace($outDir) -and -not (Test-Path $outDir)) {
     New-Item -ItemType Directory -Path $outDir -Force | Out-Null
 }
 
-$resPath = Join-Path $scriptDir 'launcher.res'
+$resPath = Join-Path $scriptDir 'launcher.res.obj'
+$target = (& $clang -dumpmachine 2>&1 | Out-String).Trim()
+Write-Host "Using clang: $clang (target=$target)"
 Push-Location $scriptDir
 try {
     & $windres -O coff -i 'launcher.rc' -o $resPath
     if ($LASTEXITCODE -ne 0) { throw "windres failed with exit code $LASTEXITCODE" }
 
-    & $clang -O2 -Wall -Wextra -Werror -municode -mwindows -s 'launcher.c' $resPath -o $OutExe -luser32
+    if ($target -match 'msvc') {
+        & $clang -O2 -Wall -Wextra -Werror 'launcher.c' $resPath -o $OutExe -luser32 -lkernel32 '-Wl,/SUBSYSTEM:WINDOWS'
+    } else {
+        & $clang -O2 -Wall -Wextra -Werror -municode -mwindows -s 'launcher.c' $resPath -o $OutExe -luser32
+    }
     if ($LASTEXITCODE -ne 0) { throw "clang failed with exit code $LASTEXITCODE" }
 }
 finally {
