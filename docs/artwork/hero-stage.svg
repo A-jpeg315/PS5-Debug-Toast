@@ -1,0 +1,132 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 360" width="1200" height="360" role="img" aria-label="PS5 Debug Toast V1.0 Hero Stage">
+  <defs>
+    <linearGradient id="hs_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#050912"/>
+      <stop offset="52%" stop-color="#0B1528"/>
+      <stop offset="100%" stop-color="#070E1C"/>
+    </linearGradient>
+    <radialGradient id="hs_blue" cx="78%" cy="42%" r="44%">
+      <stop offset="0%" stop-color="#0070D1" stop-opacity="0.42"/>
+      <stop offset="60%" stop-color="#0070D1" stop-opacity="0.08"/>
+      <stop offset="100%" stop-color="#0070D1" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hs_cyan" cx="18%" cy="18%" r="36%">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="hs_gold" cx="84%" cy="22%" r="24%">
+      <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#FBBF24" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hs_screen" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0A1426"/>
+      <stop offset="55%" stop-color="#10213E"/>
+      <stop offset="100%" stop-color="#081221"/>
+    </linearGradient>
+    <linearGradient id="hs_toast" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#1B2840" stop-opacity="0.96"/>
+      <stop offset="100%" stop-color="#121C2D" stop-opacity="0.96"/>
+    </linearGradient>
+    <linearGradient id="hs_btn" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#0070D1"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+    <pattern id="hs_scan" width="8" height="8" patternUnits="userSpaceOnUse" patternTransform="rotate(-24)">
+      <line x1="0" y1="0" x2="0" y2="8" stroke="#FFFFFF" stroke-opacity="0.025" stroke-width="1"/>
+    </pattern>
+  </defs>
+
+  <rect width="1200" height="360" rx="16" fill="url(#hs_bg)"/>
+  <rect width="1200" height="360" rx="16" fill="url(#hs_scan)"/>
+  <rect width="1200" height="360" rx="16" fill="url(#hs_blue)"/>
+  <rect width="1200" height="360" rx="16" fill="url(#hs_cyan)"/>
+  <rect width="1200" height="360" rx="16" fill="url(#hs_gold)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="358.5" rx="15.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.11" stroke-width="1.5"/>
+
+  <!-- Subtle corner registration marks -->
+  <g stroke="#38BDF8" stroke-opacity="0.35" stroke-width="1.5" fill="none">
+    <path d="M22 38 L22 22 L38 22"/>
+    <path d="M1162 22 L1178 22 L1178 38"/>
+    <path d="M22 322 L22 338 L38 338"/>
+    <path d="M1162 338 L1178 338 L1178 322"/>
+  </g>
+
+  <!-- Left editorial lockup -->
+  <g transform="translate(58, 56)">
+    <!-- Release pill -->
+    <rect x="0" y="0" width="194" height="28" rx="14" fill="#0070D1" fill-opacity="0.22" stroke="#38BDF8" stroke-opacity="0.45"/>
+    <circle cx="16" cy="14" r="4" fill="#38BDF8"/>
+    <text x="29" y="18.5" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.4" fill="#E0F2FE">V1.0 · STANDALONE</text>
+
+    <!-- Main title -->
+    <text x="0" y="96" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="56" font-weight="800" letter-spacing="-1.2" fill="#F8FAFC">PS5 Debug</text>
+    <text x="0" y="152" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="56" font-weight="800" letter-spacing="-1.2" fill="#38BDF8">Toast</text>
+
+    <!-- Subtitle -->
+    <text x="0" y="188" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="17" fill="#B8C7DC">Native cxml:// icons, interactive button toasts,</text>
+    <text x="0" y="211" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="17" fill="#B8C7DC">timed sequences &amp; a 132 KB persistent PS5 daemon.</text>
+
+    <!-- LED status strip -->
+    <g transform="translate(0, 236)" font-family="Consolas, Cascadia Mono, monospace" font-size="11" font-weight="600">
+      <rect x="0" y="0" width="166" height="28" rx="6" fill="#0F1B2E" stroke="#38BDF8" stroke-opacity="0.38"/>
+      <circle cx="14" cy="14" r="3.5" fill="#38BDF8"/>
+      <text x="25" y="18" fill="#E0F2FE">ELNINO 14.00–14.42</text>
+
+      <rect x="176" y="0" width="136" height="28" rx="6" fill="#291D0A" stroke="#F59E0B" stroke-opacity="0.5"/>
+      <circle cx="190" cy="14" r="3.5" fill="#FBBF24"/>
+      <text x="201" y="18" fill="#FEF3C7">NO HEN NEEDED</text>
+
+      <rect x="322" y="0" width="174" height="28" rx="6" fill="#0D241C" stroke="#22C55E" stroke-opacity="0.45"/>
+      <circle cx="336" cy="14" r="3.5" fill="#22C55E"/>
+      <text x="347" y="18" fill="#DCFCE7">WIN11 · LINUX · ARM64</text>
+    </g>
+  </g>
+
+  <!-- Right stylized TV bezel stage -->
+  <g transform="translate(650, 40)">
+    <!-- Outer frame -->
+    <rect x="0" y="0" width="494" height="280" rx="14" fill="#060B14" stroke="#FFFFFF" stroke-opacity="0.2" stroke-width="1.5"/>
+    <!-- Inner screen -->
+    <rect x="10" y="10" width="474" height="260" rx="9" fill="url(#hs_screen)"/>
+    <!-- Subtle horizon arc inside TV -->
+    <path d="M10 218 Q247 166 484 218 L484 270 L10 270 Z" fill="#0070D1" fill-opacity="0.09"/>
+    <circle cx="94" cy="120" r="76" fill="#38BDF8" fill-opacity="0.05"/>
+
+    <!-- Top TV chrome bar -->
+    <g transform="translate(26, 26)" font-family="Consolas, Cascadia Mono, monospace" font-size="10.5" fill="#7D93B2">
+      <circle cx="5" cy="5" r="3" fill="#22C55E"/>
+      <text x="15" y="9">LIVE TV STAGE · 16:9</text>
+      <text x="442" y="9" text-anchor="end">ps5_toastd v1.0.0</text>
+    </g>
+
+    <!-- Toast 1: Native Trophy Orbis -->
+    <g transform="translate(106, 52)">
+      <rect width="362" height="74" rx="11" fill="url(#hs_toast)" stroke="#FFFFFF" stroke-opacity="0.16" stroke-width="1.1"/>
+      <rect x="14" y="13" width="48" height="48" rx="11" fill="#FBBF24" fill-opacity="0.18" stroke="#FBBF24" stroke-opacity="0.45"/>
+      <!-- Star/trophy vector -->
+      <path d="M38 24 l2.9 5.9 6.5 .9 -4.7 4.6 1.1 6.5 -5.8 -3.1 -5.8 3.1 1.1 -6.5 -4.7 -4.6 6.5 -.9 z" fill="none" stroke="#FBBF24" stroke-width="1.8" stroke-linejoin="round"/>
+      <text x="74" y="33" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="14.5" font-weight="600" fill="#F8FAFC">You have earned a trophy!</text>
+      <text x="74" y="53" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#CBD5E1">Platinum · Native cxml:// Artwork</text>
+      <rect x="292" y="12" width="56" height="18" rx="9" fill="#0F172A" stroke="#FBBF24" stroke-opacity="0.45"/>
+      <text x="320" y="24.5" text-anchor="middle" font-family="Consolas, Cascadia Mono, monospace" font-size="9.5" fill="#FDE68A">ORBIS</text>
+    </g>
+
+    <!-- Toast 2: Interactive Button Toast -->
+    <g transform="translate(106, 138)">
+      <rect width="362" height="106" rx="11" fill="url(#hs_toast)" stroke="#38BDF8" stroke-opacity="0.34" stroke-width="1.2"/>
+      <rect x="14" y="14" width="44" height="44" rx="10" fill="#0070D1" fill-opacity="0.24" stroke="#38BDF8" stroke-opacity="0.5"/>
+      <circle cx="36" cy="36" r="10" fill="none" stroke="#7DD3FC" stroke-width="1.8"/>
+      <path d="M36 31 v5 l3.5 2" fill="none" stroke="#7DD3FC" stroke-width="1.8" stroke-linecap="round"/>
+      <text x="70" y="33" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC">Debug Menu Shortcut</text>
+      <text x="70" y="52" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#CBD5E1">InteractiveToastTemplateB · Deep Link</text>
+      <rect x="14" y="68" width="334" height="26" rx="6" fill="url(#hs_btn)"/>
+      <text x="181" y="85" text-anchor="middle" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12" font-weight="600" fill="#FFFFFF">Open Debug Settings  &#x25B8;</text>
+    </g>
+
+    <!-- Telemetry bar -->
+    <g transform="translate(26, 255)" font-family="Consolas, Cascadia Mono, monospace" font-size="10" fill="#94A3B8">
+      <text x="0" y="4">&lt;10 ms · TCP :6969 · ELF :9021 / :9020</text>
+      <text x="442" y="4" text-anchor="end" fill="#86EFAC">&#x25CF; 14.40 TESTED</text>
+    </g>
+  </g>
+</svg>

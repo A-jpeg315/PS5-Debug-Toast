@@ -14,15 +14,23 @@ Grounded in upstream `ps5-payload-dev/sdk` (`v0.50` + `crt1.o` from commit `ca93
 | **7.00 – 7.61** | Supported | Supported | Supported | `dlopen` + fallback | BD-J (max 7.61) / Lua → `elfldr :9021`, `etaHEN` |
 | **8.00 – 9.60** | Supported | Supported | Supported (200 ms pacing on 9.60+) | `dlopen` + fallback | `remote_lua_loader` → `elfldr :9021`, `etaHEN` |
 | **10.00 – 13.60** | Supported | Supported | Verified (13.60 Pro) | `dlopen` + fallback | `remote_lua_loader` / Lapse → `elfldr :9021` |
-| **14.00 – 14.22** | Supported | Supported | Supported | `dlopen` + fallback | `elfldr :9021` |
-| **14.23, 14.40, 14.42** | Supported (built-in `crt1.o` `ca939c8d`) | Supported | Supported | `dlopen` + fallback | `elfldr :9021` |
+| **14.00 – 14.22** | Supported | Supported | Supported | `dlopen` + fallback | [ElNino](https://github.com/BreadJS/elnino) WebKit → `elfldr :9021` (**no HEN**) |
+| **14.23, 14.40, 14.42** | Supported (built-in `crt1.o` `ca939c8d`) | Supported | Supported (**14.40 tested**) | `dlopen` + fallback | [ElNino](https://github.com/BreadJS/elnino) WebKit → `elfldr :9021` (**no HEN**) |
+
+## ElNino (FW 14.00–14.42) — Do Not Load a HEN
+
+> **Important:** On **[ElNino (`BreadJS/elnino`)](https://github.com/BreadJS/elnino)** (`14.00`, `14.10`, `14.20`, `14.22`, `14.23`, `14.40`, `14.42`), **HEN payloads (such as `etaHEN`) are not necessary at this stage and can actually break payloads.**
+
+ElNino launches `elfldr.elf` (`:9021`) directly from its WebKit chain. Send `ps5_toastd.elf` straight to **`<PS5_IP>:9021`** with no HEN loaded. Other standalone payloads (`kstuff`, `ShadowMountPlus`, `ps5debug`) can be sent sequentially to `:9021` alongside it.
+
+*Note on testing:* All firmwares `1.00–14.42` are supported by the SDK build, but **V1.0 has only been hardware-tested on firmware 14.40**. Users on other firmwares are encouraged to test and share results.
 
 ## Loader Compatibility
 
 | Loader | Port / Channel | `args + 0x00` ABI | `ps5_toastd.elf` v1.0.0 | `ps5_toast_oneshot.elf` v1.0.0 |
 | :--- | :--- | :--- | :---: | :---: |
 | **`ps5-payload-dev/elfldr`** | TCP `:9021` | `getpid` (`HoLVWNanBBc`) | Full (Orbis + Interactive + instant EOF) | Full |
-| **`etaHEN` (`libelfldr`)** | TCP `:9021` | `getpid` (`HoLVWNanBBc`) | Full | Full |
+| **`etaHEN` (`libelfldr`)** *(older FW only)* | TCP `:9021` | `getpid` (`HoLVWNanBBc`) | Full *(skip HENs on ElNino 14.00–14.42)* | Full |
 | **`ps5-payload-dev/websrv`** | HTTP `:8080` | `getpid` (`HoLVWNanBBc`) | Full | Full |
 | **`remote_lua_loader`** | Lua → `elfldr :9021` | `syscall_wrapper` | Deploy via `elfldr :9021` | Full |
 | **Legacy `:9020` WebKit/BD-J** | TCP `:9020` (hijacked thread) | `sceKernelDlsym` or `getpid` | Prefer `elfldr :9021` first | Full (dual-ABI `crt1.o`) |

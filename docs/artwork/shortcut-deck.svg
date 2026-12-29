@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 196" width="1200" height="196" role="img" aria-label="Keyboard shortcuts and dynamic token strip">
+  <defs>
+    <linearGradient id="sd_bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#080D18"/>
+      <stop offset="100%" stop-color="#101A2C"/>
+    </linearGradient>
+    <linearGradient id="sd_cap" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#253147"/>
+      <stop offset="100%" stop-color="#161E2E"/>
+    </linearGradient>
+    <linearGradient id="sd_cap_blue" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0070D1"/>
+      <stop offset="100%" stop-color="#004C91"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1200" height="196" rx="14" fill="url(#sd_bg)"/>
+  <rect x="0.75" y="0.75" width="1198.5" height="194.5" rx="13.25" fill="none" stroke="#FFFFFF" stroke-opacity="0.1" stroke-width="1.5"/>
+
+  <!-- Left panel: Tactile Keycap Deck -->
+  <text x="34" y="34" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.6" fill="#7D93B2">HOTKEY DECK (WINUI 3 &amp; DESKTOP)</text>
+
+  <g transform="translate(34, 52)" font-family="Consolas, Cascadia Mono, monospace" text-anchor="middle">
+    <!-- F1 - F4 -->
+    <g transform="translate(0, 0)">
+      <rect x="0" y="4" width="46" height="44" rx="7" fill="#0B111E"/>
+      <rect x="0" y="0" width="46" height="42" rx="7" fill="url(#sd_cap)" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="23" y="25" font-size="13" font-weight="700" fill="#F1F5F9">F1</text>
+    </g>
+    <g transform="translate(52, 0)">
+      <rect x="0" y="4" width="46" height="44" rx="7" fill="#0B111E"/>
+      <rect x="0" y="0" width="46" height="42" rx="7" fill="url(#sd_cap)" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="23" y="25" font-size="13" font-weight="700" fill="#F1F5F9">F2</text>
+    </g>
+    <g transform="translate(104, 0)">
+      <rect x="0" y="4" width="46" height="44" rx="7" fill="#0B111E"/>
+      <rect x="0" y="0" width="46" height="42" rx="7" fill="url(#sd_cap)" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="23" y="25" font-size="13" font-weight="700" fill="#F1F5F9">F3</text>
+    </g>
+    <g transform="translate(156, 0)">
+      <rect x="0" y="4" width="46" height="44" rx="7" fill="#0B111E"/>
+      <rect x="0" y="0" width="46" height="42" rx="7" fill="url(#sd_cap)" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="23" y="25" font-size="13" font-weight="700" fill="#F1F5F9">F4</text>
+    </g>
+
+    <text x="219" y="25" font-size="16" font-weight="700" fill="#475569">…</text>
+
+    <!-- F8 -->
+    <g transform="translate(236, 0)">
+      <rect x="0" y="4" width="46" height="44" rx="7" fill="#0B111E"/>
+      <rect x="0" y="0" width="46" height="42" rx="7" fill="url(#sd_cap)" stroke="#FFFFFF" stroke-opacity="0.22"/>
+      <text x="23" y="25" font-size="13" font-weight="700" fill="#F1F5F9">F8</text>
+    </g>
+    <text x="141" y="68" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#9FB2CA">Fire visible presets 1–8 instantly</text>
+
+    <!-- Esc -->
+    <g transform="translate(314, 0)">
+      <rect x="0" y="4" width="66" height="44" rx="7" fill="#2A0B0B"/>
+      <rect x="0" y="0" width="66" height="42" rx="7" fill="#3B1419" stroke="#F87171" stroke-opacity="0.55"/>
+      <text x="33" y="25" font-size="12.5" font-weight="700" fill="#FECACA">Esc</text>
+      <text x="33" y="68" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#FCA5A5">Abort sequence</text>
+    </g>
+
+    <!-- Enter (Send) -->
+    <g transform="translate(402, 0)">
+      <rect x="0" y="4" width="94" height="44" rx="7" fill="#00294F"/>
+      <rect x="0" y="0" width="94" height="42" rx="7" fill="url(#sd_cap_blue)" stroke="#7DD3FC" stroke-opacity="0.6"/>
+      <text x="47" y="25" font-size="12.5" font-weight="700" fill="#FFFFFF">Enter &#x21B5;</text>
+      <text x="47" y="68" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="12" fill="#93C5FD">Probe / submit</text>
+    </g>
+
+    <!-- Bottom tip pill -->
+    <g transform="translate(0, 92)" text-anchor="start">
+      <rect x="0" y="0" width="496" height="30" rx="6" fill="#0D1626" stroke="#FFFFFF" stroke-opacity="0.1"/>
+      <text x="14" y="19.5" font-size="11.5" fill="#94A3B8">CLICK-TO-SEND: <tspan fill="#E2EFFF">1-click preset fire</tspan>   ·   CLI: <tspan fill="#86EFAC">Ctrl+C</tspan> clean cancel</text>
+    </g>
+  </g>
+
+  <!-- Vertical divider -->
+  <line x1="566" y1="26" x2="566" y2="170" stroke="#FFFFFF" stroke-opacity="0.12"/>
+
+  <!-- Right panel: Dynamic Token Strip -->
+  <text x="600" y="34" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" font-weight="700" letter-spacing="1.6" fill="#7D93B2">SINGLE-PASS DYNAMIC TOKENS</text>
+
+  <g transform="translate(600, 52)" font-family="Consolas, Cascadia Mono, monospace">
+    <!-- Row 1 -->
+    <rect x="0" y="0" width="176" height="54" rx="8" fill="#101B2E" stroke="#38BDF8" stroke-opacity="0.4"/>
+    <text x="14" y="23" font-size="13.5" font-weight="700" fill="#7DD3FC">{time}</text>
+    <text x="14" y="42" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#9FB2CA">Local HH:mm:ss clock</text>
+
+    <rect x="188" y="0" width="176" height="54" rx="8" fill="#101B2E" stroke="#38BDF8" stroke-opacity="0.4"/>
+    <text x="202" y="23" font-size="13.5" font-weight="700" fill="#7DD3FC">{date}</text>
+    <text x="202" y="42" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#9FB2CA">ISO yyyy-MM-dd stamp</text>
+
+    <rect x="376" y="0" width="190" height="54" rx="8" fill="#101B2E" stroke="#818CF8" stroke-opacity="0.4"/>
+    <text x="390" y="23" font-size="13.5" font-weight="700" fill="#C7D2FE">{console}</text>
+    <text x="390" y="42" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#9FB2CA">DDP console hostname</text>
+
+    <!-- Row 2 -->
+    <rect x="0" y="66" width="176" height="54" rx="8" fill="#101B2E" stroke="#22C55E" stroke-opacity="0.4"/>
+    <text x="14" y="89" font-size="13.5" font-weight="700" fill="#86EFAC">{ip}</text>
+    <text x="14" y="108" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#9FB2CA">Target PS5 IPv4 / host</text>
+
+    <rect x="188" y="66" width="176" height="54" rx="8" fill="#101B2E" stroke="#F59E0B" stroke-opacity="0.42"/>
+    <text x="202" y="89" font-size="13.5" font-weight="700" fill="#FDE68A">{rand100}</text>
+    <text x="202" y="108" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#9FB2CA">Random int (1–100)</text>
+
+    <rect x="376" y="66" width="190" height="54" rx="8" fill="#101B2E" stroke="#F59E0B" stroke-opacity="0.42"/>
+    <text x="390" y="89" font-size="13.5" font-weight="700" fill="#FDE68A">{fps}</text>
+    <text x="390" y="108" font-family="Segoe UI, Inter, system-ui, sans-serif" font-size="11.5" fill="#9FB2CA">Random frame counter</text>
+  </g>
+</svg>
