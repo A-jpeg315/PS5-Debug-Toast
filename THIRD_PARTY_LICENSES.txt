@@ -9,7 +9,7 @@ This project is dual-licensed:
 1. Lucide Icons (ISC License / Feather subset MIT License)
 --------------------------------------------------------------------------------
 Source: https://github.com/lucide-icons/lucide
-Used for: assets/lucide/*.svg, assets/png/*.png, PS5DebugToast.Desktop/Styles/IconGeometries.axaml,
+Used for: assets/app.ico, PS5DebugToast.Desktop/Styles/IconGeometries.axaml,
           packaging/linux/ps5debugtoast.svg
 
 ISC License

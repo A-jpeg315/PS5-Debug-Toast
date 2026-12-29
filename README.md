@@ -139,7 +139,7 @@ dotnet test PS5DebugToast.Tests -c Release
 
 This repository uses a clean **dual-license aggregate boundary** (see [LICENSE](LICENSE) and [THIRD_PARTY_LICENSES.txt](THIRD_PARTY_LICENSES.txt)):
 
-- **MIT License:** `PS5DebugToast.Core`, `PS5DebugToast.WinUI`, `PS5DebugToast.Desktop`, `PS5DebugToast.Cli`, `PS5DebugToast.Tests`, `packaging/`, `tools/`, and legacy WinForms files.
+- **MIT License:** `PS5DebugToast.Core`, `PS5DebugToast.WinUI`, `PS5DebugToast.Desktop`, `PS5DebugToast.Cli`, `PS5DebugToast.Tests`, `packaging/`, and `tools/`.
 - **GNU GPL-3.0-or-later:** `elf/` and sidecar `payloads/` (`ps5_toastd.elf`, `ps5_toast_oneshot.elf`, and matching C sources), because they statically link `ps5-payload-dev/sdk` (`crt1.o` / `libc.a`). The full GPLv3 text is in [elf/LICENSE](elf/LICENSE).
 
 Built with [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk), [Windows App SDK](https://github.com/microsoft/WindowsAppSDK), [Avalonia](https://github.com/AvaloniaUI/Avalonia), [CommunityToolkit](https://github.com/CommunityToolkit/dotnet), [Lucide Icons](https://github.com/lucide-icons/lucide), and [Inter](https://github.com/rsms/inter).
