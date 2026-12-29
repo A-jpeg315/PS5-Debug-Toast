@@ -41,6 +41,10 @@ public static class PayloadLocator
         yield return Path.Combine(baseDir, "payloads");
         yield return Path.Combine(baseDir, "elf");
 
+        // Clean Windows/cross-platform layout where app\PS5DebugToast.WinUI.exe or cli\ps5debugtoast.exe
+        // sit next to a single root payloads\ folder
+        yield return Path.GetFullPath(Path.Combine(baseDir, "..", "payloads"));
+
         // Linux FHS / user-local install layout
         if (!OperatingSystem.IsWindows())
         {

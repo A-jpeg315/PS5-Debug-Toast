@@ -90,7 +90,16 @@ Both compiled ELFs were verified with `llvm-readelf` (`ELF64`, `ET_DYN PIE`, `EM
 Keep the **`payloads\`** folder alongside the desktop/CLI executable so 1-click deployment and integrity checks find `ps5_toastd.elf` and `ps5_toast_oneshot.elf`. Verify downloads against `SHA256SUMS.txt` before running. No copyrighted Sony firmware, SDK libraries, or games are included.
 
 ### Windows 11 (WinUI 3 + CLI)
-Extract **`PS5DebugToast-V1.0-win-x64.zip`** and run **`PS5DebugToast.WinUI.exe`**. Requires **.NET 10 Desktop Runtime** and **Windows App Runtime 1.8**.
+Extract **`PS5DebugToast-V1.0-win-x64.zip`** and double-click **`PS5DebugToast.exe`** in the root folder. Requires **.NET 10 Desktop Runtime** and **Windows App Runtime 1.8**.
+
+```text
+PS5DebugToast-V1.0-win-x64/
+├── PS5DebugToast.exe          # Double-click to launch (only .exe in root)
+├── payloads/                  # ps5_toastd.elf, ps5_toast_oneshot.elf, C sources & GPLv3 license
+├── cli/
+│   └── ps5debugtoast.exe      # Headless single-file CLI for scripts, OBS & Stream Deck
+└── app/                       # WinUI 3 app & runtime dependencies (leave untouched)
+```
 
 ### Linux x64 / ARM64 (Ubuntu, Debian, Fedora, Arch, SteamOS)
 ```bash
@@ -101,6 +110,7 @@ cd ps5debugtoast-V1.0-linux-x64
 ```
 
 ### CLI Quick Examples
+On Windows, run `cli\ps5debugtoast.exe` (or add `cli\` to `PATH`). On Linux, `install-linux.sh` puts `ps5debugtoast` on your `PATH`.
 ```bash
 ps5debugtoast --check
 ps5debugtoast --discover

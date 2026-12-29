@@ -38,7 +38,10 @@ New-Item -ItemType Directory -Path $stage -Force | Out-Null
 # 1. Build PS5 ELF payloads
 if (-not $SkipElfBuild) {
     Write-Host "=== [1/6] Building PS5 ELF payloads ===" -ForegroundColor Cyan
-    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'elf\build_elf.ps1') -SdkRoot $SdkRoot -LlvmBin $LlvmBin
+    $elfArgs = @()
+    if (-not [string]::IsNullOrWhiteSpace($SdkRoot)) { $elfArgs += @('-SdkRoot', $SdkRoot) }
+    if (-not [string]::IsNullOrWhiteSpace($LlvmBin)) { $elfArgs += @('-LlvmBin', $LlvmBin) }
+    & powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'elf\build_elf.ps1') @elfArgs
     if ($LASTEXITCODE -ne 0) { throw "ELF build failed" }
 }
 
@@ -64,10 +67,12 @@ function Copy-SidecarPayloads([string]$destDir) {
     Copy-Item (Join-Path $root 'elf\LICENSE') (Join-Path $pDir 'LICENSE-GPLv3.txt') -Force
 }
 
-# 3. Publish Windows x64 (WinUI 3 + trimmed single-file CLI)
+# 3. Publish Windows x64 (root launcher + app\ WinUI 3 + cli\ trimmed single-file CLI)
 Write-Host "=== [3/6] Publishing Windows x64 bundle ===" -ForegroundColor Cyan
 $winStage = Join-Path $stage 'win-x64'
-New-Item -ItemType Directory -Path $winStage -Force | Out-Null
+$winAppDir = Join-Path $winStage 'app'
+$winCliDir = Join-Path $winStage 'cli'
+New-Item -ItemType Directory -Path $winAppDir, $winCliDir -Force | Out-Null
 
 & $DotNetExe publish (Join-Path $root 'PS5DebugToast.WinUI\PS5DebugToast.WinUI.csproj') `
     -c Release -r win-x64 -p:Platform=x64 `
@@ -75,8 +80,12 @@ New-Item -ItemType Directory -Path $winStage -Force | Out-Null
     -p:WindowsAppSDKSelfContained=false `
     -p:DebugType=none -p:DebugSymbols=false `
     -m:2 /nodeReuse:false `
-    -o $winStage
+    -o $winAppDir
 if ($LASTEXITCODE -ne 0) { throw "WinUI publish failed" }
+
+# Keep a single canonical payloads\ directory at the root of the bundle
+$dupPayloads = Join-Path $winAppDir 'payloads'
+if (Test-Path $dupPayloads) { Remove-Item $dupPayloads -Recurse -Force }
 
 $winCliTmp = Join-Path $stage 'win-cli-tmp'
 & $DotNetExe publish (Join-Path $root 'PS5DebugToast.Cli\PS5DebugToast.Cli.csproj') `
@@ -86,7 +95,15 @@ $winCliTmp = Join-Path $stage 'win-cli-tmp'
     -m:2 /nodeReuse:false `
     -o $winCliTmp
 if ($LASTEXITCODE -ne 0) { throw "Windows CLI publish failed" }
-Copy-Item (Join-Path $winCliTmp 'ps5debugtoast.exe') (Join-Path $winStage 'ps5debugtoast.exe') -Force
+Copy-Item (Join-Path $winCliTmp 'ps5debugtoast.exe') (Join-Path $winCliDir 'ps5debugtoast.exe') -Force
+
+# Build root native Win32 launcher (only .exe in root folder)
+$winLauncherExe = Join-Path $winStage 'PS5DebugToast.exe'
+$launcherArgs = @('-OutExe', $winLauncherExe)
+if (-not [string]::IsNullOrWhiteSpace($LlvmBin)) { $launcherArgs += @('-LlvmBin', $LlvmBin) }
+& powershell.exe -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'tools\WinLauncher\build_launcher.ps1') @launcherArgs
+if ($LASTEXITCODE -ne 0) { throw "Root Windows launcher build failed" }
+Copy-Item $winLauncherExe (Join-Path $root 'PS5DebugToast.exe') -Force
 
 # Strip any stray .pdb files
 Get-ChildItem $winStage -Filter '*.pdb' -Recurse | Remove-Item -Force
@@ -163,9 +180,11 @@ if (-not [string]::IsNullOrWhiteSpace($env:RELEASE_LEAK_PATTERNS)) {
 $leakHits = 0
 $selfPath = [System.IO.Path]::GetFullPath($MyInvocation.MyCommand.Path)
 
+$localStateNames = @('settings.json', 'custom_presets.json', 'custom_sequences.json', 'send_history.json')
 $sourceFiles = Get-ChildItem $root -Recurse -File | Where-Object {
     $_.FullName -notmatch '\\(bin|obj|dist|\.agent|\.git|ui-test-artifacts)\\' -and
     $_.FullName -ne $selfPath -and
+    ($localStateNames -notcontains $_.Name) -and
     $_.Extension -in @('.cs','.c','.h','.xaml','.axaml','.csproj','.props','.ps1','.sh','.md','.txt','.json','.yml','.yaml','.desktop','.svg')
 }
 foreach ($f in $sourceFiles) {
@@ -180,10 +199,11 @@ foreach ($f in $sourceFiles) {
 }
 
 $ourBins = @(
-    (Join-Path $stage 'win-x64\PS5DebugToast.WinUI.dll'),
-    (Join-Path $stage 'win-x64\PS5DebugToast.WinUI.exe'),
-    (Join-Path $stage 'win-x64\PS5DebugToast.Core.dll'),
-    (Join-Path $stage 'win-x64\ps5debugtoast.exe'),
+    (Join-Path $stage 'win-x64\PS5DebugToast.exe'),
+    (Join-Path $stage 'win-x64\app\PS5DebugToast.WinUI.dll'),
+    (Join-Path $stage 'win-x64\app\PS5DebugToast.WinUI.exe'),
+    (Join-Path $stage 'win-x64\app\PS5DebugToast.Core.dll'),
+    (Join-Path $stage 'win-x64\cli\ps5debugtoast.exe'),
     (Join-Path $dist "ps5_toastd-v$DaemonVersion-ps5.elf"),
     (Join-Path $dist "ps5_toast_oneshot-v$DaemonVersion-ps5.elf")
 )

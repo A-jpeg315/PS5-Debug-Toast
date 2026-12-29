@@ -77,4 +77,15 @@ public sealed class ElfAndPayloadTests
         Assert.Contains("ACK_ICON_BUF", js);
         Assert.DoesNotContain("SO_REUSEPORT", js);
     }
+
+    [Fact]
+    public void PayloadLocator_SearchesParentPayloadsDirectory()
+    {
+        string expected = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "payloads"));
+        string[] dirs = PayloadLocator.GetSearchDirectories().ToArray();
+        Assert.Contains(dirs, d => string.Equals(
+            Path.GetFullPath(d),
+            expected,
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal));
+    }
 }

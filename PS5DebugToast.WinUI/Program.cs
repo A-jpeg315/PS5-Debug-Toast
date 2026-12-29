@@ -27,10 +27,10 @@ public static class Program
                 }
                 writer.WriteLine("PS5 Debug Toast V1.0 — WinUI 3 Command Desk");
                 writer.WriteLine("Usage:");
-                writer.WriteLine("  PS5DebugToast.WinUI.exe            Launch GUI");
-                writer.WriteLine("  PS5DebugToast.WinUI.exe --check    Verify core guards, sidecar ELFs & catalogs");
-                writer.WriteLine("  PS5DebugToast.WinUI.exe --help     Show this help");
-                writer.WriteLine("For scripting/OBS/Stream Deck CLI commands (--send, --deploy-daemon, --discover, ...), use ps5debugtoast.exe.");
+                writer.WriteLine("  PS5DebugToast.exe                  Launch GUI");
+                writer.WriteLine("  PS5DebugToast.exe --check          Verify core guards, sidecar ELFs & catalogs");
+                writer.WriteLine("  PS5DebugToast.exe --help           Show this help");
+                writer.WriteLine("For scripting/OBS/Stream Deck CLI commands (--send, --deploy-daemon, --discover, ...), use cli\\ps5debugtoast.exe.");
                 return 0;
             }
         }
