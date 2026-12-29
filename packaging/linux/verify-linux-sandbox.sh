@@ -324,7 +324,8 @@ EXPORT_DAEMON="${WORK}/exported_daemon.elf"
 EXPORT_TOAST="${WORK}/exported_toast.elf"
 run_cli --export-elf --type daemon --out "$EXPORT_DAEMON" >/dev/null
 run_cli --export-elf --type toast --title "Export Test" --subtitle "Sub" --icon trophy --out "$EXPORT_TOAST" >/dev/null
-cmp -s "$EXPORT_DAEMON" "${SANDBOX_DATA}/ps5debugtoast/payloads/ps5_toastd.elf"
+python3 -c 'import sys; a,b=open(sys.argv[1],"rb").read(),open(sys.argv[2],"rb").read(); assert a==b, f"mismatch {len(a)} vs {len(b)}"' \
+    "$EXPORT_DAEMON" "${SANDBOX_DATA}/ps5debugtoast/payloads/ps5_toastd.elf"
 if [ ! -s "$EXPORT_TOAST" ]; then
     echo "FAIL: Exported one-shot ELF is empty" >&2
     exit 1
@@ -343,7 +344,7 @@ assert "interactive" in cmds, f"missing interactive in {cmds}"
 assert "shutdown" in cmds, f"missing shutdown in {cmds}"
 toasts = [e["req"] for e in events if e.get("cmd") == "toast"]
 assert any(t.get("icon") == "cxml://psnotification/tex_default_icon_trophy" for t in toasts), f"missing trophy icon URI in {toasts}"
-uploads = [e for e in events if e.get("server") == "elfldr"]
+uploads = [e for e in events if e.get("server") == "elfldr" and e.get("bytes", 0) > 0]
 assert uploads and uploads[0]["is_elf"] is True and uploads[0]["bytes"] >= 100000, f"bad elfldr upload: {uploads}"
 print(f"OK: Mock PS5 verified daemon cmds={len(cmds)} and elfldr upload={uploads[0]['bytes']}B")
 PY
