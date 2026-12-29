@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=PS5 Debug Toast
+GenericName=PS5 Notification Tool
+Comment=Send native PS5 notifications, interactive button toasts, and sequences over LAN
+Exec=ps5debugtoast-desktop
+Icon=ps5debugtoast
+StartupWMClass=ps5debugtoast
+Terminal=false
+Categories=Development;Utility;Network;
+Keywords=PS5;PlayStation;Homebrew;Toast;Notification;elfldr;

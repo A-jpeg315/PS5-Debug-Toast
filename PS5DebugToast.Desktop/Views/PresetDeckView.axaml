@@ -1,0 +1,68 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PS5DebugToast.Desktop.ViewModels"
+             x:Class="PS5DebugToast.Desktop.Views.PresetDeckView"
+             x:DataType="vm:DesktopMainViewModel">
+    <Grid RowDefinitions="Auto,Auto,*" Margin="24,18,24,18" RowSpacing="14">
+        <Grid ColumnDefinitions="*,260,Auto,Auto" ColumnSpacing="12">
+            <TextBlock Text="Preset Deck" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Watermark="Filter presets..." Text="{Binding SearchText, Mode=TwoWay}" VerticalAlignment="Center" />
+            <CheckBox Grid.Column="2" Content="Click to send" IsChecked="{Binding ClickToSend, Mode=TwoWay}" VerticalAlignment="Center" />
+            <Button Grid.Column="3" Classes="Chip" Content="Random" Command="{Binding FireRandomPresetCommand}" VerticalAlignment="Center" />
+        </Grid>
+
+        <ItemsControl Grid.Row="1" ItemsSource="{Binding Categories}">
+            <ItemsControl.ItemsPanel>
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal" />
+                </ItemsPanelTemplate>
+            </ItemsControl.ItemsPanel>
+            <ItemsControl.ItemTemplate>
+                <DataTemplate x:DataType="vm:DesktopCategoryVm">
+                    <Button Margin="0,0,6,6" Classes="Chip" Classes.Accent="{Binding IsSelected}"
+                            Content="{Binding DisplayLabel}"
+                            Command="{Binding $parent[UserControl].((vm:DesktopMainViewModel)DataContext).SelectCategoryCommand}"
+                            CommandParameter="{Binding}" />
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+
+        <ScrollViewer Grid.Row="2">
+            <ItemsControl ItemsSource="{Binding VisiblePresets}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate x:DataType="vm:DesktopPresetCardVm">
+                        <Border Width="310" Margin="0,0,10,10" Padding="12" CornerRadius="8"
+                                Background="{StaticResource DeskTileBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1">
+                            <Grid RowDefinitions="Auto,Auto" RowSpacing="8">
+                                <Grid ColumnDefinitions="34,*,Auto" ColumnSpacing="10">
+                                    <Border Width="32" Height="32" CornerRadius="6" Background="{Binding AccentBgBrush}">
+                                        <Path Data="{Binding IconGeometry}" Stroke="{Binding AccentBrush}" StrokeThickness="1.8" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding Subtitle}" FontSize="11.5" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    </StackPanel>
+                                    <TextBlock Grid.Column="2" Text="{Binding HotkeyLabel}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Top" />
+                                </Grid>
+                                <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto" ColumnSpacing="6">
+                                    <TextBlock Text="{Binding Category}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                    <Button Grid.Column="1" Classes="Chip" Content="Fav" Padding="7,3"
+                                            Command="{Binding $parent[UserControl].((vm:DesktopMainViewModel)DataContext).ToggleFavoriteCommand}" CommandParameter="{Binding}" />
+                                    <Button Grid.Column="2" Classes="Chip" Content="Edit" Padding="7,3"
+                                            Command="{Binding $parent[UserControl].((vm:DesktopMainViewModel)DataContext).EditPresetCommand}" CommandParameter="{Binding}" />
+                                    <Button Grid.Column="3" Classes="Accent" Content="Send" Padding="9,3" FontSize="12"
+                                            Command="{Binding $parent[UserControl].((vm:DesktopMainViewModel)DataContext).ClickPresetCommand}" CommandParameter="{Binding}" />
+                                </Grid>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

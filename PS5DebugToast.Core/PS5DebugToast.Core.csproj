@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>PS5DebugToast.Core</RootNamespace>
+    <AssemblyName>PS5DebugToast.Core</AssemblyName>
+    <Description>Cross-platform core networking, discovery, ELF payload patching, and security guards for PS5 Debug Toast.</Description>
+    <IsTrimmable>true</IsTrimmable>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+</Project>

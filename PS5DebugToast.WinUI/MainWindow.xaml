@@ -1,0 +1,226 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Window
+    x:Class="PS5DebugToast.WinUI.MainWindow"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:views="using:PS5DebugToast.WinUI.Views"
+    Title="PS5 Debug Toast">
+
+    <Window.SystemBackdrop>
+        <MicaBackdrop Kind="BaseAlt" />
+    </Window.SystemBackdrop>
+
+    <Grid x:Name="RootGrid"
+          RowDefinitions="48,*,Auto"
+          KeyboardAcceleratorPlacementMode="Hidden">
+
+        <!-- Custom Extended Title Bar (preserves Snap Layouts) -->
+        <Grid x:Name="AppTitleBar"
+              Grid.Row="0"
+              Padding="16,0,152,0"
+              ColumnDefinitions="Auto,*,Auto"
+              ColumnSpacing="12"
+              VerticalAlignment="Stretch">
+            <StackPanel Grid.Column="0"
+                        Orientation="Horizontal"
+                        Spacing="10"
+                        VerticalAlignment="Center">
+                <Border Width="24" Height="24"
+                        CornerRadius="6"
+                        Background="{ThemeResource BrandAccentBrush}"
+                        VerticalAlignment="Center">
+                    <FontIcon Glyph="&#xE7FC;" FontSize="13" Foreground="White" />
+                </Border>
+                <TextBlock Text="PS5 Debug Toast"
+                           Style="{StaticResource BodyStrongTextBlockStyle}"
+                           VerticalAlignment="Center" />
+            </StackPanel>
+
+            <!-- Drag spacer in column 1 -->
+
+            <StackPanel Grid.Column="2"
+                        Orientation="Horizontal"
+                        Spacing="8"
+                        VerticalAlignment="Center">
+                <ComboBox x:Name="HeaderConsoleBox"
+                          AutomationProperties.AutomationId="HeaderConsoleBox"
+                          AutomationProperties.Name="Target PS5 console IP or hostname"
+                          IsEditable="True"
+                          MinWidth="168"
+                          MaxWidth="220"
+                          Height="30"
+                          PlaceholderText="PS5 IP (e.g. 192.0.2.10)"
+                          Text="{x:Bind ViewModel.SelectedHost, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                          ItemsSource="{x:Bind ViewModel.SavedConsoles}"
+                          DisplayMemberPath="Host"
+                          VerticalAlignment="Center"
+                          KeyDown="HeaderConsoleBox_KeyDown" />
+
+                <Border Padding="10,4"
+                        CornerRadius="12"
+                        Background="{ThemeResource DeskSurfaceBrush}"
+                        BorderBrush="{ThemeResource DeskStrokeBrush}"
+                        BorderThickness="1"
+                        VerticalAlignment="Center"
+                        ToolTipService.ToolTip="{x:Bind ViewModel.ConnectionDetailText, Mode=OneWay}">
+                    <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <Ellipse Width="7" Height="7"
+                                 Fill="{x:Bind GetStatusDotBrush(ViewModel.IsDaemonOnline, ViewModel.IsNativeIconReady, ViewModel.IsBridgeOnlyFallback), Mode=OneWay}" />
+                        <TextBlock Text="{x:Bind ViewModel.ConnectionStatusText, Mode=OneWay}"
+                                   Style="{StaticResource CaptionTextBlockStyle}"
+                                   FontWeight="SemiBold"
+                                   AutomationProperties.AutomationId="HeaderStatusText" />
+                    </StackPanel>
+                </Border>
+
+                <Button x:Name="HeaderProbeBtn"
+                        AutomationProperties.AutomationId="HeaderProbeBtn"
+                        AutomationProperties.Name="Re-probe PS5 connection"
+                        Command="{x:Bind ViewModel.ProbeCommand}"
+                        Height="30"
+                        Padding="10,0"
+                        ToolTipService.ToolTip="Probe PS5 ports and ps5_toastd daemon">
+                    <FontIcon Glyph="&#xE72C;" FontSize="13" />
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- Primary Navigation Shell -->
+        <NavigationView x:Name="NavView"
+                        Grid.Row="1"
+                        PaneDisplayMode="Left"
+                        IsSettingsVisible="False"
+                        IsBackButtonVisible="Collapsed"
+                        OpenPaneLength="212"
+                        CompactPaneLength="52"
+                        SelectionChanged="NavView_SelectionChanged"
+                        AutomationProperties.AutomationId="MainNavView">
+            <NavigationView.MenuItems>
+                <NavigationViewItem Content="Preset Deck"
+                                    Tag="0"
+                                    AutomationProperties.AutomationId="NavPresetDeck">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE80A;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Toast Studio"
+                                    Tag="1"
+                                    AutomationProperties.AutomationId="NavToastStudio">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE70F;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Sequence Director"
+                                    Tag="2"
+                                    AutomationProperties.AutomationId="NavSequences">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE8FD;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+                <NavigationViewItem Content="Console &amp; Daemon"
+                                    Tag="3"
+                                    AutomationProperties.AutomationId="NavConsoleHub">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE950;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.MenuItems>
+
+            <Grid RowDefinitions="Auto,*">
+                <InfoBar Grid.Row="0"
+                         Margin="20,12,20,0"
+                         IsOpen="{x:Bind ViewModel.IsInfoBarOpen, Mode=TwoWay}"
+                         Severity="{x:Bind ViewModel.InfoBarSeverity, Mode=OneWay}"
+                         Title="{x:Bind ViewModel.InfoBarTitle, Mode=OneWay}"
+                         Message="{x:Bind ViewModel.InfoBarMessage, Mode=OneWay}"
+                         AutomationProperties.AutomationId="MainInfoBar" />
+
+                <Grid Grid.Row="1">
+                    <views:PresetDeckPage x:Name="PresetPage"
+                                          Visibility="Visible" />
+                    <views:ToastStudioPage x:Name="StudioPage"
+                                           Visibility="Collapsed" />
+                    <views:SequenceDirectorPage x:Name="SequencePage"
+                                                Visibility="Collapsed" />
+                    <views:ConsoleHubPage x:Name="HubPage"
+                                          Visibility="Collapsed" />
+                </Grid>
+            </Grid>
+        </NavigationView>
+
+        <!-- Footer Status Bar & Collapsible Log Drawer -->
+        <Grid Grid.Row="2" RowDefinitions="Auto,32">
+            <Border Grid.Row="0"
+                    Visibility="{x:Bind GetLogVisibility(ViewModel.IsLogOpen), Mode=OneWay}"
+                    Background="{ThemeResource DeskSurfaceAltBrush}"
+                    BorderBrush="{ThemeResource DeskStrokeBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="16,8"
+                    Height="150">
+                <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                    <Grid ColumnDefinitions="*,Auto">
+                        <TextBlock Text="Activity Log" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <Button Grid.Column="1"
+                                Content="Clear"
+                                Command="{x:Bind ViewModel.ClearLogCommand}"
+                                Padding="10,2"
+                                MinHeight="24"
+                                FontSize="12"
+                                AutomationProperties.AutomationId="ClearLogBtn" />
+                    </Grid>
+                    <TextBox Grid.Row="1"
+                             Text="{x:Bind ViewModel.LogText, Mode=OneWay}"
+                             IsReadOnly="True"
+                             AcceptsReturn="True"
+                             TextWrapping="NoWrap"
+                             FontFamily="Cascadia Mono, Consolas"
+                             FontSize="11.5"
+                             ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                             AutomationProperties.AutomationId="ActivityLogBox" />
+                </Grid>
+            </Border>
+
+            <Border Grid.Row="1"
+                    Background="{ThemeResource DeskSurfaceAltBrush}"
+                    BorderBrush="{ThemeResource DeskStrokeBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="16,0">
+                <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="12">
+                    <TextBlock Text="{x:Bind ViewModel.FooterStatus, Mode=OneWay}"
+                               Style="{StaticResource CaptionTextBlockStyle}"
+                               Foreground="{ThemeResource TextFillColorSecondaryBrush}"
+                               VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"
+                               AutomationProperties.AutomationId="FooterStatusText" />
+                    <TextBlock Grid.Column="1"
+                               Text="{x:Bind ViewModel.FooterTransportBadge, Mode=OneWay}"
+                               Style="{StaticResource MonoCaptionTextStyle}"
+                               Foreground="{ThemeResource TextFillColorTertiaryBrush}"
+                               VerticalAlignment="Center" />
+                    <Button Grid.Column="2"
+                            Content="Log"
+                            Command="{x:Bind ViewModel.ToggleLogCommand}"
+                            Background="Transparent"
+                            BorderThickness="0"
+                            Padding="8,2"
+                            MinHeight="24"
+                            FontSize="12"
+                            AutomationProperties.AutomationId="ToggleLogBtn" />
+                </Grid>
+            </Border>
+        </Grid>
+
+        <Grid.KeyboardAccelerators>
+            <KeyboardAccelerator Key="F1" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="F2" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="F3" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="F4" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="F5" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="F6" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="F7" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="F8" Invoked="Hotkey_Invoked" />
+            <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
+        </Grid.KeyboardAccelerators>
+    </Grid>
+</Window>

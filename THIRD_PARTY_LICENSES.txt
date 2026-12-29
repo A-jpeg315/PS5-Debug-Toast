@@ -1,0 +1,78 @@
+PS5 Debug Toast V1.0 — Third-Party Licenses & Notices
+=======================================================
+
+This project is dual-licensed:
+  - Desktop apps, CLI, Core, packaging & scripts: MIT License (see LICENSE)
+  - PS5 ELF payloads (elf/ & payloads/):          GPL-3.0-or-later (see elf/LICENSE / payloads/LICENSE-GPLv3.txt)
+
+--------------------------------------------------------------------------------
+1. Lucide Icons (ISC License / Feather subset MIT License)
+--------------------------------------------------------------------------------
+Source: https://github.com/lucide-icons/lucide
+Used for: assets/lucide/*.svg, assets/png/*.png, PS5DebugToast.Desktop/Styles/IconGeometries.axaml,
+          packaging/linux/ps5debugtoast.svg
+
+ISC License
+Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2023 as part of
+Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2026.
+
+Permission to use, copy, modify, and/or distribute this software for any purpose with
+or without fee is hereby granted, provided that the above copyright notice and this
+permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES WITH REGARD
+TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS.
+
+Verified icons (22):
+  ban.svg, bell.svg, clock.svg, cloud.svg, cpu.svg, download.svg, gamepad-2.svg,
+  list-ordered.svg, mic.svg, play.svg, refresh-cw.svg, send.svg, shield-x.svg,
+  sparkles.svg, square.svg, star.svg, terminal.svg, trophy.svg, users.svg,
+  video.svg, wifi.svg, zap.svg
+
+--------------------------------------------------------------------------------
+2. ps5-payload-dev/sdk v0.50 + crt1.o commit ca939c8d (PS5 FW 1.00–14.42; GPL-3.0-or-later; FreeBSD headers BSD-3-Clause)
+--------------------------------------------------------------------------------
+Source: https://github.com/ps5-payload-dev/sdk
+Used by: elf/ps5_toastd.elf and elf/ps5_toast_oneshot.elf (statically linked crt1.o / libc.a)
+License: GNU General Public License v3.0 or later (full text in elf/LICENSE and
+         payloads/LICENSE-GPLv3.txt). FreeBSD headers under include/freebsd/ are BSD-3-Clause.
+
+--------------------------------------------------------------------------------
+3. Microsoft Windows App SDK 1.8 & Windows SDK BuildTools (Windows Build Only)
+--------------------------------------------------------------------------------
+Source: https://github.com/microsoft/WindowsAppSDK
+Used by: PS5DebugToast.WinUI (win-x64 only; NOT linked by PS5DebugToast.Core,
+         PS5DebugToast.Desktop, PS5DebugToast.Cli, or elf/)
+License: Microsoft Software License Terms (included in NuGet packages)
+
+--------------------------------------------------------------------------------
+4. Avalonia UI 11.3.24 (MIT License)
+--------------------------------------------------------------------------------
+Source: https://github.com/AvaloniaUI/Avalonia
+Used by: PS5DebugToast.Desktop (Linux x64 & ARM64 cross-platform GUI)
+License: MIT License (Copyright (c) AvaloniaUI OÜ)
+
+--------------------------------------------------------------------------------
+5. Inter Font via Avalonia.Fonts.Inter 11.3.24 (SIL Open Font License 1.1)
+--------------------------------------------------------------------------------
+Source: https://github.com/rsms/inter
+Used by: PS5DebugToast.Desktop
+License: SIL Open Font License 1.1 (OFL-1.1)
+
+--------------------------------------------------------------------------------
+6. CommunityToolkit.Mvvm 8.4.2 & CommunityToolkit.WinUI.Controls.SettingsControls 8.2.x (MIT)
+--------------------------------------------------------------------------------
+Source: https://github.com/CommunityToolkit/dotnet
+License: MIT License (Copyright (c) .NET Foundation and Contributors)
+
+--------------------------------------------------------------------------------
+7. Microsoft.Extensions.DependencyInjection 10.0.x (MIT License)
+--------------------------------------------------------------------------------
+Source: https://github.com/dotnet/runtime
+License: MIT License (Copyright (c) .NET Foundation and Contributors)
+
+--------------------------------------------------------------------------------
+8. xUnit 2.9.3 (Apache License 2.0) — Test Suite Only
+--------------------------------------------------------------------------------
+Source: https://github.com/xunit/xunit
+License: Apache License 2.0 (Copyright (c) .NET Foundation and Contributors)

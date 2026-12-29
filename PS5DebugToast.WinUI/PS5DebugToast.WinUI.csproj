@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows10.0.26100.0</TargetFramework>
+    <TargetPlatformMinVersion>10.0.19041.0</TargetPlatformMinVersion>
+    <RootNamespace>PS5DebugToast.WinUI</RootNamespace>
+    <AssemblyName>PS5DebugToast.WinUI</AssemblyName>
+    <AssemblyTitle>PS5 Debug Toast</AssemblyTitle>
+    <Description>Standalone Windows 11 notification command desk for PlayStation 5 (native cxml:// icons &amp; interactive button toasts).</Description>
+    <RepositoryUrl>https://github.com/A-jpeg315/PS5-Debug-Toast</RepositoryUrl>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>..\assets\app.ico</ApplicationIcon>
+    <Platforms>x64</Platforms>
+    <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <UseWinUI>true</UseWinUI>
+    <WindowsPackageType>None</WindowsPackageType>
+    <WindowsAppSDKSelfContained>false</WindowsAppSDKSelfContained>
+    <EnableMsixTooling>false</EnableMsixTooling>
+    <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
+    <DefineConstants>$(DefineConstants);DISABLE_XAML_GENERATED_MAIN</DefineConstants>
+    <NoWarn>$(NoWarn);CA1822</NoWarn>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <DebugSymbols Condition="'$(Configuration)' == 'Release'">false</DebugSymbols>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PS5DebugToast.Core\PS5DebugToast.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.WindowsAppSDK" Version="1.8.*" />
+    <PackageReference Include="Microsoft.Windows.SDK.BuildTools" Version="10.0.26100.*" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.*" />
+    <PackageReference Include="CommunityToolkit.WinUI.Controls.SettingsControls" Version="8.2.*" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.*" />
+  </ItemGroup>
+
+  <!-- GPL-3.0-or-later PS5 ELF payloads kept strictly as sidecar aggregate files (NOT embedded in MIT/WindowsAppSDK DLL) -->
+  <ItemGroup>
+    <Content Include="..\elf\ps5_toastd.elf" Link="payloads\ps5_toastd.elf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\ps5_toast_oneshot.elf" Link="payloads\ps5_toast_oneshot.elf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\ps5_toastd.c" Link="payloads\ps5_toastd.c" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\ps5_toast_oneshot.c" Link="payloads\ps5_toast_oneshot.c" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\LICENSE" Link="payloads\LICENSE-GPLv3.txt" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\assets\app.ico" Link="app.ico" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

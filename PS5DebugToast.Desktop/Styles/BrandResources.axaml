@@ -1,0 +1,80 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Styles.Resources>
+        <!-- Branded cobalt & obsidian palette matching DESIGN.md -->
+        <SolidColorBrush x:Key="BrandAccentBrush" Color="#FF0070D1" />
+        <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#FF2E8BFF" />
+        <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#260070D1" />
+        <SolidColorBrush x:Key="BrandAccentStrokeBrush" Color="#662E8BFF" />
+
+        <SolidColorBrush x:Key="AppWindowBgBrush" Color="#FF0B0F16" />
+        <SolidColorBrush x:Key="DeskHeaderBgBrush" Color="#FF10151F" />
+        <SolidColorBrush x:Key="DeskSurfaceBrush" Color="#FF141A24" />
+        <SolidColorBrush x:Key="DeskSurfaceAltBrush" Color="#FF10151E" />
+        <SolidColorBrush x:Key="DeskTileBrush" Color="#FF171E2B" />
+        <SolidColorBrush x:Key="DeskTileHoverBrush" Color="#FF1F293B" />
+        <SolidColorBrush x:Key="DeskStrokeBrush" Color="#24FFFFFF" />
+        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF1F5F9" />
+        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFB6C2D4" />
+
+        <LinearGradientBrush x:Key="TvStageBackdropBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+            <GradientStop Color="#FF08101E" Offset="0.0" />
+            <GradientStop Color="#FF0F1D35" Offset="0.58" />
+            <GradientStop Color="#FF0B1424" Offset="1.0" />
+        </LinearGradientBrush>
+        <SolidColorBrush x:Key="TvToastOverlayBrush" Color="#F019202D" />
+        <SolidColorBrush x:Key="TvToastBorderBrush" Color="#30FFFFFF" />
+
+        <SolidColorBrush x:Key="StatusOkBrush" Color="#FF22C55E" />
+        <SolidColorBrush x:Key="StatusWarnBrush" Color="#FFF59E0B" />
+        <SolidColorBrush x:Key="StatusErrBrush" Color="#FFEF4444" />
+        <SolidColorBrush x:Key="TrophyPlatinumBrush" Color="#FF7DD3FC" />
+        <SolidColorBrush x:Key="TrophyGoldBrush" Color="#FFFBBF24" />
+        <SolidColorBrush x:Key="TrophySilverBrush" Color="#FFCBD5E1" />
+        <SolidColorBrush x:Key="TrophyBronzeBrush" Color="#FFD97736" />
+
+        <FontFamily x:Key="MonoFontFamily">JetBrains Mono, Cascadia Mono, Fira Code, Liberation Mono, DejaVu Sans Mono, monospace</FontFamily>
+    </Styles.Resources>
+
+    <Style Selector="Border.DeskPanel">
+        <Setter Property="Background" Value="{StaticResource DeskSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DeskStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="CornerRadius" Value="8" />
+    </Style>
+
+    <Style Selector="Button.Accent">
+        <Setter Property="Background" Value="{StaticResource BrandAccentBrush}" />
+        <Setter Property="Foreground" Value="White" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="14,7" />
+        <Setter Property="FontWeight" Value="SemiBold" />
+    </Style>
+    <Style Selector="Button.Accent:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{StaticResource BrandAccentHoverBrush}" />
+    </Style>
+
+    <Style Selector="Button.Chip">
+        <Setter Property="Background" Value="{StaticResource DeskTileBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource DeskStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="CornerRadius" Value="4" />
+        <Setter Property="Padding" Value="10,5" />
+        <Setter Property="FontSize" Value="12" />
+    </Style>
+    <Style Selector="Button.NavBtn">
+        <Setter Property="Background" Value="Transparent" />
+        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="HorizontalAlignment" Value="Stretch" />
+        <Setter Property="HorizontalContentAlignment" Value="Left" />
+        <Setter Property="Padding" Value="12,9" />
+        <Setter Property="CornerRadius" Value="6" />
+    </Style>
+    <Style Selector="Button.NavBtn.Active">
+        <Setter Property="Background" Value="{StaticResource BrandAccentSubtleBrush}" />
+        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{StaticResource BrandAccentStrokeBrush}" />
+        <Setter Property="BorderThickness" Value="1" />
+    </Style>
+</Styles>

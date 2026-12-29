@@ -1,0 +1,80 @@
+using PS5DebugToast.Core;
+using Xunit;
+
+namespace PS5DebugToast.Tests;
+
+public sealed class ElfAndPayloadTests
+{
+    [Fact]
+    public void SidecarDaemonElf_IsValidPs5Elf64Pie()
+    {
+        PayloadFileInfo info = PayloadLocator.LoadDaemonElf();
+        Assert.True(info.SizeBytes > 10_000);
+        Assert.Equal(64, info.Sha256.Length);
+        Assert.Matches(@"^\d+\.\d KB \([\d,]+ B\)$", info.SizeFormatted);
+        Ps5ElfBuilder.ValidatePs5ElfHeader(info.Bytes, "ps5_toastd.elf");
+    }
+
+    [Fact]
+    public void SidecarOneShotElf_PatchesIconAndPlainCleanly()
+    {
+        PayloadFileInfo info = PayloadLocator.LoadOneShotElf();
+        byte[] withIcon = Ps5ElfBuilder.BuildToastElfFromTemplate(info.Bytes, "Trophy Unlocked", "Platinum!", PresetCatalog.UriTrophy);
+        Ps5ElfBuilder.ValidatePatchedOneShotElf(withIcon, "Trophy Unlocked", PresetCatalog.UriTrophy);
+        Assert.Equal(info.SizeBytes, withIcon.Length);
+
+        byte[] plain = Ps5ElfBuilder.BuildToastElfFromTemplate(info.Bytes, "Plain Test", "Body", string.Empty);
+        Ps5ElfBuilder.ValidatePatchedOneShotElf(plain, "Plain Test", string.Empty);
+    }
+
+    [Fact]
+    public void ValidatePs5ElfHeader_RejectsPhoffOverflow()
+    {
+        byte[] bad = new byte[256];
+        bad[0] = 0x7F;
+        bad[1] = (byte)'E';
+        bad[2] = (byte)'L';
+        bad[3] = (byte)'F';
+        bad[4] = 2;
+        bad[5] = 1;
+        bad[16] = 3; // ET_DYN
+        bad[18] = 62; // EM_X86_64
+        // e_phoff = 0xFFFFFFFFFFFFFFC0
+        for (int i = 32; i < 40; i++) bad[i] = 0xFF;
+        bad[32] = 0xC0;
+        bad[54] = 56;
+        bad[56] = 1;
+
+        Assert.Throws<InvalidDataException>(() => Ps5ElfBuilder.ValidatePs5ElfHeader(bad, "malformed"));
+    }
+
+    [Fact]
+    public void SidecarElfs_IncludeFw1440And1442Support()
+    {
+        byte[][] fwImmediates =
+        [
+            [0x00, 0x00, 0x23, 0x14], // 0x14230000 (FW 14.23)
+            [0x00, 0x00, 0x40, 0x14], // 0x14400000 (FW 14.40)
+            [0x00, 0x00, 0x42, 0x14]  // 0x14420000 (FW 14.42)
+        ];
+
+        foreach (PayloadFileInfo info in new[] { PayloadLocator.LoadDaemonElf(), PayloadLocator.LoadOneShotElf() })
+        {
+            foreach (byte[] needle in fwImmediates)
+            {
+                Assert.True(
+                    info.Bytes.AsSpan().IndexOf(needle) >= 0,
+                    $"{info.FileName} is missing little-endian firmware check {BitConverter.ToString(needle)}");
+            }
+        }
+    }
+
+    [Fact]
+    public void CompanionJs_HasFixesAndNoReusePort()
+    {
+        string js = CompanionPayloads.BuildCustomPsNotifyPlusJs(6969);
+        Assert.Contains("SO_NOSIGPIPE", js);
+        Assert.Contains("ACK_ICON_BUF", js);
+        Assert.DoesNotContain("SO_REUSEPORT", js);
+    }
+}

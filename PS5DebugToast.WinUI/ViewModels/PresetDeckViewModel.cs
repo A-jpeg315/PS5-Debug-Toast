@@ -1,0 +1,267 @@
+using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
+using CommunityToolkit.Mvvm.Input;
+using Microsoft.UI.Xaml.Controls;
+using PS5DebugToast.Core;
+
+namespace PS5DebugToast.WinUI.ViewModels;
+
+public sealed partial class PresetDeckViewModel : ObservableObject
+{
+    private readonly MainViewModel _main;
+    private readonly List<PresetItem> _customPresets;
+    private readonly Random _rng = new();
+
+    public ObservableCollection<CategoryFilterVm> Categories { get; } = [];
+    public ObservableCollection<PresetCardVm> VisiblePresets { get; } = [];
+
+    [ObservableProperty]
+    public partial string ActiveCategory { get; set; } = PresetCatalog.CatAll;
+
+    [ObservableProperty]
+    public partial string SearchQuery { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial bool ClickToSend { get; set; }
+
+    [ObservableProperty]
+    public partial int TotalPresetCount { get; set; }
+
+    [ObservableProperty]
+    public partial int VisibleCount { get; set; }
+
+    [ObservableProperty]
+    public partial bool IsEmpty { get; set; }
+
+    [ObservableProperty]
+    public partial string EmptyTitle { get; set; } = "No matching presets";
+
+    [ObservableProperty]
+    public partial string EmptyMessage { get; set; } = "Try another search term or switch categories.";
+
+    public PresetDeckViewModel(MainViewModel main)
+    {
+        _main = main;
+        _customPresets = SettingsStore.LoadCustomPresets();
+        ClickToSend = main.Settings.ClickToSend;
+
+        foreach (string cat in PresetCatalog.Categories)
+        {
+            Categories.Add(new CategoryFilterVm(cat, 0, cat == ActiveCategory));
+        }
+
+        RefreshCounts();
+        RebuildVisible();
+    }
+
+    partial void OnSearchQueryChanged(string value) => RebuildVisible();
+    partial void OnActiveCategoryChanged(string value)
+    {
+        foreach (CategoryFilterVm c in Categories)
+        {
+            c.IsSelected = c.Name == value;
+        }
+        RebuildVisible();
+    }
+
+    partial void OnClickToSendChanged(bool value)
+    {
+        _main.Settings.ClickToSend = value;
+        SettingsStore.SaveSettings(_main.Settings);
+    }
+
+    public IEnumerable<PresetItem> AllPresets => PresetCatalog.BuiltInPresets.Concat(_customPresets);
+
+    public void RefreshCounts()
+    {
+        var all = AllPresets.ToList();
+        TotalPresetCount = all.Count;
+        var favs = new HashSet<string>(_main.Settings.FavoriteKeys, StringComparer.OrdinalIgnoreCase);
+
+        foreach (CategoryFilterVm c in Categories)
+        {
+            c.Count = c.Name switch
+            {
+                PresetCatalog.CatAll => all.Count,
+                PresetCatalog.CatFavorites => all.Count(p => favs.Contains(p.UniqueKey)),
+                PresetCatalog.CatCustom => _customPresets.Count,
+                _ => all.Count(p => p.Category == c.Name)
+            };
+        }
+    }
+
+    public void RebuildVisible()
+    {
+        var favs = new HashSet<string>(_main.Settings.FavoriteKeys, StringComparer.OrdinalIgnoreCase);
+        string q = (SearchQuery ?? string.Empty).Trim();
+
+        IEnumerable<PresetItem> query = AllPresets;
+        if (ActiveCategory == PresetCatalog.CatFavorites)
+        {
+            query = query.Where(p => favs.Contains(p.UniqueKey));
+        }
+        else if (ActiveCategory != PresetCatalog.CatAll)
+        {
+            query = query.Where(p => p.Category == ActiveCategory);
+        }
+
+        if (!string.IsNullOrEmpty(q))
+        {
+            query = query.Where(p =>
+                p.Title.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Subtitle.Contains(q, StringComparison.OrdinalIgnoreCase) ||
+                p.Category.Contains(q, StringComparison.OrdinalIgnoreCase));
+        }
+
+        List<PresetItem> list = query.ToList();
+        VisiblePresets.Clear();
+        for (int i = 0; i < list.Count; i++)
+        {
+            var card = new PresetCardVm(list[i], favs.Contains(list[i].UniqueKey));
+            if (i < 8)
+            {
+                card.HotkeyLabel = $"F{i + 1}";
+            }
+            VisiblePresets.Add(card);
+        }
+
+        VisibleCount = VisiblePresets.Count;
+        IsEmpty = VisibleCount == 0;
+        if (ActiveCategory == PresetCatalog.CatFavorites && string.IsNullOrEmpty(q))
+        {
+            EmptyTitle = "No favorites yet";
+            EmptyMessage = "Star any preset to keep it here for instant access.";
+        }
+        else if (ActiveCategory == PresetCatalog.CatCustom && string.IsNullOrEmpty(q))
+        {
+            EmptyTitle = "No custom presets yet";
+            EmptyMessage = "Save a notification from Toast Studio to add it here.";
+        }
+        else
+        {
+            EmptyTitle = "No matching presets";
+            EmptyMessage = "Clear the search box or pick another category.";
+        }
+    }
+
+    public void AddOrUpdateCustom(PresetItem item, PresetItem? replacing = null)
+    {
+        if (replacing != null)
+        {
+            _customPresets.Remove(replacing);
+        }
+        _customPresets.Insert(0, item);
+        SettingsStore.SaveCustomPresets(_customPresets);
+        RefreshCounts();
+        RebuildVisible();
+    }
+
+    public void DeleteCustom(PresetItem item)
+    {
+        if (_customPresets.Remove(item))
+        {
+            SettingsStore.SaveCustomPresets(_customPresets);
+            RefreshCounts();
+            RebuildVisible();
+        }
+    }
+
+    public void ExportPresetsToFile(string path)
+    {
+        SettingsStore.SaveCustomPresets(_customPresets, path);
+        _main.ShowBanner("Exported custom presets", $"Saved {_customPresets.Count} preset(s) to {Path.GetFileName(path)}.", InfoBarSeverity.Success);
+    }
+
+    public void ImportPresetsFromFile(string path)
+    {
+        List<PresetItem> imported = SettingsStore.LoadCustomPresets(path);
+        int added = 0;
+        foreach (PresetItem p in imported)
+        {
+            if (!_customPresets.Any(x => x.UniqueKey == p.UniqueKey))
+            {
+                _customPresets.Add(p);
+                added++;
+            }
+        }
+        SettingsStore.SaveCustomPresets(_customPresets);
+        RefreshCounts();
+        RebuildVisible();
+        _main.ShowBanner("Imported presets", $"Added {added} new custom preset(s).", InfoBarSeverity.Success);
+    }
+
+    [RelayCommand]
+    public void SelectCategory(string category)
+    {
+        ActiveCategory = category;
+    }
+
+    [RelayCommand]
+    public void ClearFilters()
+    {
+        SearchQuery = string.Empty;
+        ActiveCategory = PresetCatalog.CatAll;
+    }
+
+    [RelayCommand]
+    public async Task ActivateCardAsync(PresetCardVm? card)
+    {
+        if (card == null) return;
+        _main.Studio.LoadFromPreset(card.Item);
+        if (ClickToSend)
+        {
+            await _main.DispatchToastAsync(card.Title, card.Subtitle, card.IconKey, card.IconUri);
+        }
+        else
+        {
+            _main.RequestNavigate(1);
+        }
+    }
+
+    [RelayCommand]
+    public void EditInStudio(PresetCardVm? card)
+    {
+        if (card == null) return;
+        _main.Studio.LoadFromPreset(card.Item);
+        _main.RequestNavigate(1);
+    }
+
+    [RelayCommand]
+    public void ToggleFavorite(PresetCardVm? card)
+    {
+        if (card == null) return;
+        string key = card.Item.UniqueKey;
+        if (_main.Settings.FavoriteKeys.Remove(key))
+        {
+            card.IsFavorite = false;
+        }
+        else
+        {
+            _main.Settings.FavoriteKeys.Add(key);
+            card.IsFavorite = true;
+        }
+        SettingsStore.SaveSettings(_main.Settings);
+        RefreshCounts();
+        if (ActiveCategory == PresetCatalog.CatFavorites)
+        {
+            RebuildVisible();
+        }
+    }
+
+    [RelayCommand]
+    public async Task FireRandomAsync()
+    {
+        List<PresetCardVm> pool = VisiblePresets.Count > 0 ? [.. VisiblePresets] : [];
+        if (pool.Count == 0) return;
+        PresetCardVm pick = pool[_rng.Next(pool.Count)];
+        await ActivateCardAsync(pick);
+    }
+
+    public async Task FireHotkeyIndexAsync(int index)
+    {
+        if (index >= 0 && index < VisiblePresets.Count)
+        {
+            await ActivateCardAsync(VisiblePresets[index]);
+        }
+    }
+}

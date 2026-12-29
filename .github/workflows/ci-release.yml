@@ -1,0 +1,91 @@
+name: CI & Release
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*', 'V*' ]
+  pull_request:
+    branches: [ main ]
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: 1
+  DOTNET_NOLOGO: 1
+  PS5_SDK_TAG: v0.50
+  PS5_SDK_CRT_COMMIT: ca939c8d983adfce23df9d58d803695452424e3b
+
+jobs:
+  linux-build-and-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install LLVM 18, ShellCheck & desktop-file-utils
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-18 lld-18 llvm-18 shellcheck desktop-file-utils unzip curl
+
+      - name: Download ps5-payload-dev/sdk ${{ env.PS5_SDK_TAG }} and update crt1.o for FW 14.42
+        run: |
+          curl -fsSL -o /tmp/ps5-sdk.zip "https://github.com/ps5-payload-dev/sdk/releases/download/${PS5_SDK_TAG}/ps5-payload-sdk.zip"
+          sudo unzip -q -d /opt /tmp/ps5-sdk.zip
+          rm /tmp/ps5-sdk.zip
+          git init /tmp/ps5-sdk-src
+          git -C /tmp/ps5-sdk-src remote add origin https://github.com/ps5-payload-dev/sdk.git
+          git -C /tmp/ps5-sdk-src fetch --depth 1 origin "${PS5_SDK_CRT_COMMIT}"
+          git -C /tmp/ps5-sdk-src checkout --detach FETCH_HEAD
+          sudo make -C /tmp/ps5-sdk-src/crt install DESTDIR=/opt/ps5-payload-sdk LLVM_CONFIG=llvm-config-18
+          rm -rf /tmp/ps5-sdk-src
+
+      - name: Lint shell scripts & validate .desktop
+        run: |
+          shellcheck -S warning elf/build_elf.sh packaging/linux/install-linux.sh packaging/linux/uninstall-linux.sh
+          desktop-file-validate packaging/linux/ps5debugtoast.desktop
+
+      - name: Build & verify PS5 ELFs
+        env:
+          PS5_PAYLOAD_SDK: /opt/ps5-payload-sdk
+        run: |
+          chmod +x elf/build_elf.sh
+          ./elf/build_elf.sh
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build & test Core, CLI, Desktop, Tests
+        run: |
+          dotnet build PS5DebugToast.Core/PS5DebugToast.Core.csproj -c Release
+          dotnet build PS5DebugToast.Cli/PS5DebugToast.Cli.csproj -c Release
+          dotnet build PS5DebugToast.Desktop/PS5DebugToast.Desktop.csproj -c Release
+          dotnet test PS5DebugToast.Tests/PS5DebugToast.Tests.csproj -c Release --verbosity normal
+
+      - name: CLI --check smoke test
+        run: dotnet run --project PS5DebugToast.Cli/PS5DebugToast.Cli.csproj -c Release -- --check
+
+      - name: Upload built ELFs
+        uses: actions/upload-artifact@v4
+        with:
+          name: ps5-elf-payloads
+          path: |
+            elf/ps5_toastd.elf
+            elf/ps5_toast_oneshot.elf
+
+  windows-build:
+    runs-on: windows-latest
+    needs: linux-build-and-test
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: ps5-elf-payloads
+          path: elf/
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build WinUI 3 & run full solution tests
+        run: |
+          dotnet build PS5DebugToast.WinUI/PS5DebugToast.WinUI.csproj -c Release -p:Platform=x64
+          dotnet test PS5DebugToast.Tests/PS5DebugToast.Tests.csproj -c Release --verbosity normal

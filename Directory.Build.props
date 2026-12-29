@@ -1,0 +1,22 @@
+<Project>
+  <PropertyGroup>
+    <Version>1.0.0</Version>
+    <AssemblyVersion>1.0.0.0</AssemblyVersion>
+    <FileVersion>1.0.0.0</FileVersion>
+    <Product>PS5 Debug Toast</Product>
+    <RepositoryUrl>https://github.com/A-jpeg315/PS5-Debug-Toast</RepositoryUrl>
+    <Copyright>Copyright (c) 2026 PS5 Debug Toast Contributors</Copyright>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <EnableNETAnalyzers>true</EnableNETAnalyzers>
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <Deterministic>true</Deterministic>
+    <PathMap>$(MSBuildThisFileDirectory)=/src/</PathMap>
+    <NoWarn>$(NoWarn);CA1416;CA1707</NoWarn>
+
+    <!-- Low-RAM runtime defaults across WinUI, Avalonia Desktop & CLI -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <RetainVMGarbageCollection>false</RetainVMGarbageCollection>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,25 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <IsPackable>false</IsPackable>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PS5DebugToast.Core\PS5DebugToast.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Content Include="..\elf\ps5_toastd.elf" Link="payloads\ps5_toastd.elf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\ps5_toast_oneshot.elf" Link="payloads\ps5_toast_oneshot.elf" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\ps5_toastd.c" Link="payloads\ps5_toastd.c" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\ps5_toast_oneshot.c" Link="payloads\ps5_toast_oneshot.c" CopyToOutputDirectory="PreserveNewest" />
+    <Content Include="..\elf\LICENSE" Link="payloads\LICENSE-GPLv3.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

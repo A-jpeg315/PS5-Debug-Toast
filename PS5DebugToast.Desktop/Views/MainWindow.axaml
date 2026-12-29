@@ -1,0 +1,92 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:PS5DebugToast.Desktop.ViewModels"
+        xmlns:views="using:PS5DebugToast.Desktop.Views"
+        x:Class="PS5DebugToast.Desktop.Views.MainWindow"
+        x:DataType="vm:DesktopMainViewModel"
+        Title="PS5 Debug Toast"
+        Width="1280" Height="820"
+        MinWidth="960" MinHeight="640"
+        Background="{StaticResource AppWindowBgBrush}">
+
+    <Grid RowDefinitions="52,*,Auto,Auto">
+        <!-- Top Command Bar -->
+        <Border Grid.Row="0" Background="{StaticResource DeskHeaderBgBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="0,0,0,1" Padding="16,0">
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+                <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                    <Border Width="28" Height="28" CornerRadius="6" Background="{StaticResource BrandAccentBrush}">
+                        <Path Data="{StaticResource IconGamepad}" Stroke="White" StrokeThickness="1.8" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="PS5 Debug Toast" FontSize="15" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                </StackPanel>
+
+                <TextBox Grid.Column="2" Width="190" Watermark="PS5 IP (e.g. 192.0.2.10)" Text="{Binding SelectedHost, Mode=TwoWay}" VerticalAlignment="Center" />
+
+                <Border Grid.Column="3" Padding="10,5" CornerRadius="4" Background="{StaticResource DeskTileBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding ConnectionBadge}" FontSize="12" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextPrimaryBrush}" />
+                </Border>
+
+                <Button Grid.Column="4" Classes="Chip" Content="Re-Probe" Command="{Binding ProbeCommand}" VerticalAlignment="Center" />
+                <Button Grid.Column="5" Classes="Chip" Content="Log" Command="{Binding ToggleLogCommand}" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+
+        <!-- Main Workspace: Left Nav Rail + Content -->
+        <Grid Grid.Row="1" ColumnDefinitions="210,*">
+            <Border Grid.Column="0" Background="{StaticResource DeskHeaderBgBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="0,0,1,0" Padding="10,14">
+                <StackPanel Spacing="6">
+                    <Button Classes="NavBtn" Classes.Active="{Binding IsPresetsTab}" Command="{Binding SelectTabCommand}" CommandParameter="0">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Path Data="{StaticResource IconBell}" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="15" Height="15" Stretch="Uniform" />
+                            <TextBlock Text="Preset Deck" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="NavBtn" Classes.Active="{Binding IsStudioTab}" Command="{Binding SelectTabCommand}" CommandParameter="1">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Path Data="{StaticResource IconSend}" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="15" Height="15" Stretch="Uniform" />
+                            <TextBlock Text="Toast Studio" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="NavBtn" Classes.Active="{Binding IsSequencesTab}" Command="{Binding SelectTabCommand}" CommandParameter="2">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Path Data="{StaticResource IconList}" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="15" Height="15" Stretch="Uniform" />
+                            <TextBlock Text="Sequence Director" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                    <Button Classes="NavBtn" Classes.Active="{Binding IsHubTab}" Command="{Binding SelectTabCommand}" CommandParameter="3">
+                        <StackPanel Orientation="Horizontal" Spacing="10">
+                            <Path Data="{StaticResource IconTerminal}" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="15" Height="15" Stretch="Uniform" />
+                            <TextBlock Text="Console &amp; Daemon" VerticalAlignment="Center" />
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Border>
+
+            <Grid Grid.Column="1">
+                <views:PresetDeckView IsVisible="{Binding IsPresetsTab}" />
+                <views:ToastStudioView IsVisible="{Binding IsStudioTab}" />
+                <views:SequenceDirectorView IsVisible="{Binding IsSequencesTab}" />
+                <views:ConsoleHubView IsVisible="{Binding IsHubTab}" />
+            </Grid>
+        </Grid>
+
+        <!-- Collapsible Log Drawer -->
+        <Border Grid.Row="2" IsVisible="{Binding IsLogOpen}" Height="150" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="0,1,0,0" Padding="14,10">
+            <Grid RowDefinitions="Auto,*" RowSpacing="6">
+                <Grid ColumnDefinitions="*,Auto">
+                    <TextBlock Text="Activity log" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <Button Grid.Column="1" Classes="Chip" Content="Clear" Command="{Binding ClearLogCommand}" Padding="8,2" />
+                </Grid>
+                <TextBox Grid.Row="1" Text="{Binding LogText}" IsReadOnly="True" AcceptsReturn="True" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" Background="Transparent" BorderThickness="0" />
+            </Grid>
+        </Border>
+
+        <!-- Status Footer -->
+        <Border Grid.Row="3" Background="{StaticResource DeskHeaderBgBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="0,1,0,0" Padding="16,6">
+            <Grid ColumnDefinitions="*,Auto">
+                <TextBlock Text="{Binding StatusBannerText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" />
+                <TextBlock Grid.Column="1" Text="{Binding DaemonElfSummary}" FontSize="11" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

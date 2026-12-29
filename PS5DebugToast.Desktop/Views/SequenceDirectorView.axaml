@@ -1,0 +1,51 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PS5DebugToast.Desktop.ViewModels"
+             x:Class="PS5DebugToast.Desktop.Views.SequenceDirectorView"
+             x:DataType="vm:DesktopMainViewModel">
+    <Grid RowDefinitions="Auto,*" Margin="24,18,24,20" RowSpacing="14">
+        <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
+            <TextBlock Text="Sequence Director" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+            <ComboBox Grid.Column="1" Width="280" ItemsSource="{Binding SequencePresets}" SelectedItem="{Binding SelectedSequence, Mode=TwoWay}" DisplayMemberBinding="{Binding DisplayName}" />
+            <NumericUpDown Grid.Column="2" Width="110" Value="{Binding SequenceDelay, Mode=TwoWay}" Minimum="0.5" Maximum="60" Increment="0.5" FormatString="0.0s" />
+            <CheckBox Grid.Column="3" Content="Loop" IsChecked="{Binding SequenceLoop, Mode=TwoWay}" VerticalAlignment="Center" />
+            <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
+                <Button Classes="Accent" Content="Play" Command="{Binding RunSequenceCommand}" IsEnabled="{Binding !IsSequenceRunning}" />
+                <Button Classes="Chip" Content="Stop" Command="{Binding StopSequenceCommand}" IsEnabled="{Binding IsSequenceRunning}" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" ColumnDefinitions="*,*" ColumnSpacing="16">
+            <Border Grid.Column="0" Classes="DeskPanel" Padding="14">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <TextBlock Text="{Binding SequenceStatusText}" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <ScrollViewer Grid.Row="1">
+                        <ItemsControl ItemsSource="{Binding SequenceSteps}">
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate x:DataType="vm:DesktopSequenceStepVm">
+                                    <Border Margin="0,0,0,6" Padding="10,8" CornerRadius="6" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1">
+                                        <Grid ColumnDefinitions="28,*,Auto" ColumnSpacing="8">
+                                            <TextBlock Text="{Binding DisplayIndex}" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource BrandAccentHoverBrush}" VerticalAlignment="Center" />
+                                            <StackPanel Grid.Column="1" Spacing="1">
+                                                <TextBlock Text="{Binding Title}" FontSize="12.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Text="{Binding Subtitle}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" TextTrimming="CharacterEllipsis" />
+                                            </StackPanel>
+                                            <TextBlock Grid.Column="2" Text="{Binding DelayBadge}" FontFamily="{StaticResource MonoFontFamily}" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="1" Classes="DeskPanel" Padding="14">
+                <Grid RowDefinitions="Auto,*" RowSpacing="8">
+                    <TextBlock Text="Script (Title | Subtitle | IconKeyOrUri | OptionalDelaySec)" FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" />
+                    <TextBox Grid.Row="1" Text="{Binding SequenceScript, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="NoWrap" FontFamily="{StaticResource MonoFontFamily}" FontSize="12" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>

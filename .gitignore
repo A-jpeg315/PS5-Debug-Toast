@@ -1,0 +1,32 @@
+# Build outputs & caches
+bin/
+obj/
+dist/
+*.user
+*.suo
+*.pdb
+*.o
+elf/*_host_test
+elf/*_host_test.exe
+
+# Local runtime state & user configs
+settings.json
+custom_presets.json
+custom_sequences.json
+send_history.json
+ui-test-artifacts/
+
+# Local legacy built binary (shipped via GitHub Releases, not git)
+PS5DebugToast.exe
+
+# Local IDE / AI tooling folders
+.vs/
+.vscode/
+.idea/
+.agent/
+.claude/
+.codex/
+
+# OS metadata
+.DS_Store
+Thumbs.db
