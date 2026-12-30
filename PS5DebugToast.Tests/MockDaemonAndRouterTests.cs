@@ -407,4 +407,225 @@ public sealed class MockDaemonAndRouterTests
             try { if (File.Exists(tmp)) File.Delete(tmp); } catch { }
         }
     }
+
+    [Fact]
+    public async Task DeployDaemonElfAsync_PopulatesVerifiedDaemonAndDiagnosticTrace()
+    {
+        using var elfldr = new TcpListener(IPAddress.Loopback, 0);
+        elfldr.Start();
+        int elfPort = ((IPEndPoint)elfldr.LocalEndpoint).Port;
+        int notifyPort = GetUnusedPort();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        TcpListener? spawnedDaemon = null;
+        Task loaderTask = Task.Run(async () =>
+        {
+            using TcpClient cli = await elfldr.AcceptTcpClientAsync(cts.Token);
+            using NetworkStream ns = cli.GetStream();
+            using var ms = new MemoryStream();
+            await ns.CopyToAsync(ms, cts.Token);
+
+            spawnedDaemon = new TcpListener(IPAddress.Loopback, notifyPort);
+            spawnedDaemon.Start();
+            byte[] ready = Encoding.UTF8.GetBytes("{\"ok\":true,\"daemon\":\"ps5_toastd\",\"version\":\"1.0.1\"}\n");
+            await ns.WriteAsync(ready, cts.Token);
+            await ns.FlushAsync(cts.Token);
+
+            using TcpClient pingCli = await spawnedDaemon.AcceptTcpClientAsync(cts.Token);
+            using NetworkStream pns = pingCli.GetStream();
+            using var reader = new StreamReader(pns, Encoding.UTF8);
+            _ = await reader.ReadLineAsync(cts.Token);
+            byte[] pong = Encoding.UTF8.GetBytes(
+                "{\"ok\":true,\"daemon\":\"ps5_toastd\",\"version\":\"1.0.1\",\"fw\":\"14.40\",\"pid\":9001," +
+                "\"capabilities\":[\"orbis_icon\",\"interactive_toast\",\"native_trophy\",\"shutdown\"]}\n");
+            await pns.WriteAsync(pong, cts.Token);
+            await pns.FlushAsync(cts.Token);
+        }, cts.Token);
+
+        try
+        {
+            var progressLines = new List<string>();
+            ToastResult deploy = await Ps5ToastDaemonClient.DeployDaemonElfAsync(
+                "127.0.0.1", elfPort, notifyPort, false, progressLines.Add, cts.Token);
+
+            Assert.True(deploy.Ok, deploy.Err);
+            Assert.NotNull(deploy.VerifiedDaemon);
+            Assert.True(deploy.VerifiedDaemon!.Online);
+            Assert.Equal("1.0.1", deploy.VerifiedDaemon.Version);
+            Assert.Equal("14.40", deploy.VerifiedDaemon.FwVersion);
+            Assert.Equal(9001, deploy.VerifiedDaemon.Pid);
+            Assert.NotEmpty(deploy.DiagnosticTrace);
+            Assert.NotEmpty(progressLines);
+            Assert.Contains(deploy.DiagnosticTrace, l => l.Contains("Ping #1", StringComparison.Ordinal));
+            await loaderTask;
+        }
+        finally
+        {
+            spawnedDaemon?.Stop();
+        }
+    }
+
+    [Fact]
+    public async Task DeployDaemonElfAsync_WhenNotifyStaysClosed_ReportsUnverifiedWithTrace()
+    {
+        using var elfldr = new TcpListener(IPAddress.Loopback, 0);
+        elfldr.Start();
+        int elfPort = ((IPEndPoint)elfldr.LocalEndpoint).Port;
+        int closedNotifyPort = GetUnusedPort();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+
+        Task loaderTask = Task.Run(async () =>
+        {
+            using TcpClient cli = await elfldr.AcceptTcpClientAsync(cts.Token);
+            using NetworkStream ns = cli.GetStream();
+            using var ms = new MemoryStream();
+            await ns.CopyToAsync(ms, cts.Token);
+        }, cts.Token);
+
+        ToastResult deploy = await Ps5ToastDaemonClient.DeployDaemonElfAsync(
+            "127.0.0.1", elfPort, closedNotifyPort, false, null, cts.Token);
+        await loaderTask;
+
+        Assert.True(deploy.Ok);
+        Assert.Null(deploy.VerifiedDaemon);
+        Assert.False(string.IsNullOrWhiteSpace(deploy.RawBody));
+        Assert.Contains("Last ping:", deploy.IconWarning);
+        Assert.Contains(deploy.DiagnosticTrace, l => l.Contains("failed", StringComparison.OrdinalIgnoreCase));
+    }
+
+    [Fact]
+    public async Task DeployDaemonElfAsync_InvalidHost_ReturnsFailureWithoutThrowing()
+    {
+        ToastResult res = await Ps5ToastDaemonClient.DeployDaemonElfAsync("8.8.8.8", 9021, 6969, false);
+        Assert.False(res.Ok);
+        Assert.False(string.IsNullOrWhiteSpace(res.Err));
+        Assert.NotEmpty(res.DiagnosticTrace);
+    }
+
+    [Fact]
+    public async Task ProbeConsoleHealthAsync_PingsDaemonInSingleConnection_AndPopulatesTelemetry()
+    {
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        int notifyPort = ((IPEndPoint)server.LocalEndpoint).Port;
+        int closedElfPort = GetUnusedPort();
+        int acceptCount = 0;
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        Task serverTask = Task.Run(async () =>
+        {
+            using TcpClient cli = await server.AcceptTcpClientAsync(cts.Token);
+            Interlocked.Increment(ref acceptCount);
+            using NetworkStream ns = cli.GetStream();
+            using var reader = new StreamReader(ns, Encoding.UTF8);
+            string? line = await reader.ReadLineAsync(cts.Token);
+            Assert.NotNull(line);
+            Assert.Contains("\"ping\"", line);
+            string json =
+                "{\"ok\":true,\"daemon\":\"ps5_toastd\",\"version\":\"1.0.1\",\"port\":" + notifyPort + "," +
+                "\"fw\":\"13.60\",\"pid\":4242,\"restMode\":\"event_flag+sigcont\",\"resumes\":2," +
+                "\"kstuff\":true,\"kstuffResumeGate\":true,\"shadowmount\":false," +
+                "\"companions\":[\"kstuff\"],\"conflicts\":[]," +
+                "\"capabilities\":[\"orbis_icon\",\"interactive_toast\",\"native_trophy\",\"shutdown\"]}\n";
+            byte[] b = Encoding.UTF8.GetBytes(json);
+            await ns.WriteAsync(b, cts.Token);
+            await ns.FlushAsync(cts.Token);
+        }, cts.Token);
+
+        ConsoleHealthReport report = await Ps5LanDiscovery.ProbeConsoleHealthAsync(
+            "127.0.0.1", closedElfPort, notifyPort, string.Empty, false, cts.Token);
+        await serverTask;
+
+        Assert.Equal(1, acceptCount);
+        Assert.True(report.DaemonOnline);
+        Assert.True(report.Notify6969Open);
+        Assert.True(report.SupportsNativeIcons);
+        Assert.Equal("1.0.1", report.DaemonVersion);
+        Assert.Equal("13.60", report.DaemonFwVersion);
+        Assert.Equal(4242, report.DaemonPid);
+        Assert.True(report.DaemonInteractive);
+        Assert.NotEmpty(report.Diagnostics);
+    }
+
+    [Fact]
+    public async Task ProbeConsoleHealthAsync_CustomElfPort_MarksElfPrimaryOpenAndNativeReady()
+    {
+        using var elfldr = new TcpListener(IPAddress.Loopback, 0);
+        elfldr.Start();
+        int customElfPort = ((IPEndPoint)elfldr.LocalEndpoint).Port;
+        int closedNotifyPort = GetUnusedPort();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        Task acceptTask = Task.Run(async () =>
+        {
+            using TcpClient cli = await elfldr.AcceptTcpClientAsync(cts.Token);
+        }, cts.Token);
+
+        ConsoleHealthReport report = await Ps5LanDiscovery.ProbeConsoleHealthAsync(
+            "127.0.0.1", customElfPort, closedNotifyPort, string.Empty, false, cts.Token);
+        await acceptTask;
+
+        Assert.True(report.ElfPrimaryOpen);
+        Assert.True(report.SupportsNativeIcons);
+        Assert.False(report.DaemonOnline);
+    }
+
+    [Fact]
+    public async Task ProbeConsoleHealthAsync_GenericTcpListener_ReportsTcpOpenButDaemonOffline()
+    {
+        using var server = new TcpListener(IPAddress.Loopback, 0);
+        server.Start();
+        int notifyPort = ((IPEndPoint)server.LocalEndpoint).Port;
+        int closedElfPort = GetUnusedPort();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+
+        Task acceptTask = Task.Run(async () =>
+        {
+            using TcpClient cli = await server.AcceptTcpClientAsync(cts.Token);
+            // Close immediately without replying (simulates stock CustomPSNotify or unrelated TCP service).
+        }, cts.Token);
+
+        ConsoleHealthReport report = await Ps5LanDiscovery.ProbeConsoleHealthAsync(
+            "127.0.0.1", closedElfPort, notifyPort, string.Empty, false, cts.Token);
+        await acceptTask;
+
+        Assert.True(report.Notify6969Open);
+        Assert.False(report.DaemonOnline);
+        ServiceProbeResult daemonRow = Assert.Single(report.Services, s => s.Key == "daemon");
+        Assert.Contains("Generic TCP listener", daemonRow.Detail);
+    }
+
+    [Fact]
+    public async Task ProbeConsoleHealthAsync_EmptyOrInvalidHost_ReturnsHostValidationError()
+    {
+        ConsoleHealthReport empty = await Ps5LanDiscovery.ProbeConsoleHealthAsync("", 9021, 6969, string.Empty, false);
+        Assert.False(string.IsNullOrEmpty(empty.HostValidationError));
+        Assert.Equal("Enter PS5 IP", empty.RecommendedTransport);
+        Assert.False(empty.DaemonOnline);
+
+        ConsoleHealthReport invalid = await Ps5LanDiscovery.ProbeConsoleHealthAsync("8.8.8.8", 9021, 6969, string.Empty, false);
+        Assert.False(string.IsNullOrEmpty(invalid.HostValidationError));
+        Assert.Equal("Invalid Host", invalid.RecommendedTransport);
+        Assert.False(invalid.DaemonOnline);
+    }
+
+    [Fact]
+    public async Task ProbeConsoleHealthAsync_ClosedPorts_IncludesRealDiagnosticReason()
+    {
+        int closedNotify = GetUnusedPort();
+        int closedElf = GetUnusedPort();
+
+        ConsoleHealthReport report = await Ps5LanDiscovery.ProbeConsoleHealthAsync(
+            "127.0.0.1", closedElf, closedNotify, string.Empty, false);
+
+        Assert.False(report.DaemonOnline);
+        Assert.False(report.Notify6969Open);
+        Assert.False(report.ElfPrimaryOpen);
+        ServiceProbeResult daemonRow = Assert.Single(report.Services, s => s.Key == "daemon");
+        ServiceProbeResult elfRow = Assert.Single(report.Services, s => s.Key == "elf_p");
+        Assert.NotEqual("Closed", daemonRow.Detail);
+        Assert.NotEqual("Closed", elfRow.Detail);
+        Assert.NotEmpty(daemonRow.Detail);
+        Assert.NotEmpty(elfRow.Detail);
+    }
 }

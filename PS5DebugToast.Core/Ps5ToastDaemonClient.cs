@@ -10,6 +10,7 @@ namespace PS5DebugToast.Core;
 public sealed class DaemonStatus
 {
     public bool Online { get; set; }
+    public bool TcpConnected { get; set; }
     public string DaemonName { get; set; } = string.Empty;
     public string Version { get; set; } = string.Empty;
     public int Port { get; set; }
@@ -29,9 +30,10 @@ public sealed class DaemonStatus
     public List<string> Companions { get; set; } = [];
     public List<string> Conflicts { get; set; } = [];
     public string RawMessage { get; set; } = string.Empty;
+    public string Diagnostic { get; set; } = string.Empty;
 }
 
-internal readonly record struct TcpLineReply(bool TimedOut, bool IoError, string? Line);
+internal readonly record struct TcpLineReply(bool Connected, bool TimedOut, bool IoError, string? Line, string? Diagnostic);
 
 public static class Ps5ToastDaemonClient
 {
@@ -75,16 +77,23 @@ public static class Ps5ToastDaemonClient
         {
             sw.Stop();
             status.LatencyMs = (int)sw.ElapsedMilliseconds;
-            status.RawMessage = SecurityGuard.SanitizeText(ex.Message, 120);
+            string diag = SecurityGuard.SanitizeText(ex.Message, 120);
+            status.RawMessage = diag;
+            status.Diagnostic = diag;
             return status;
         }
 
         sw.Stop();
         status.LatencyMs = (int)sw.ElapsedMilliseconds;
+        status.TcpConnected = reply.Connected;
 
         if (reply.TimedOut || reply.IoError || string.IsNullOrWhiteSpace(reply.Line))
         {
-            status.RawMessage = reply.TimedOut ? "Timed out" : (reply.IoError ? "Connection error" : "No response");
+            string reason = !string.IsNullOrWhiteSpace(reply.Diagnostic)
+                ? reply.Diagnostic!
+                : (reply.TimedOut ? "Timed out" : (reply.IoError ? "Connection error" : "Peer closed without reply"));
+            status.RawMessage = reason;
+            status.Diagnostic = reason;
             return status;
         }
 
@@ -168,10 +177,16 @@ public static class Ps5ToastDaemonClient
                     }
                 }
             }
+            else
+            {
+                status.Online = false;
+                status.Diagnostic = "Daemon returned ok=false";
+            }
         }
         catch
         {
             status.Online = false;
+            status.Diagnostic = "Invalid JSON reply";
         }
         return status;
     }
@@ -602,7 +617,19 @@ public static class Ps5ToastDaemonClient
             return result;
         }
 
-        PayloadFileInfo info = PayloadLocator.LoadDaemonElf();
+        PayloadFileInfo info;
+        try
+        {
+            info = PayloadLocator.LoadDaemonElf();
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = ex.Message;
+            return result;
+        }
         IPAddress targetIp;
         try
         {
@@ -745,36 +772,97 @@ public static class Ps5ToastDaemonClient
         int elfPort,
         int notifyPort,
         CancellationToken ct = default)
-        => DeployDaemonElfAsync(host, elfPort, notifyPort, true, ct);
+        => DeployDaemonElfAsync(host, elfPort, notifyPort, true, null, ct);
+
+    public static Task<ToastResult> DeployDaemonElfAsync(
+        string host,
+        int elfPort,
+        int notifyPort,
+        bool alsoInstallToPayloadManager,
+        CancellationToken ct = default)
+        => DeployDaemonElfAsync(host, elfPort, notifyPort, alsoInstallToPayloadManager, null, ct);
 
     public static async Task<ToastResult> DeployDaemonElfAsync(
         string host,
         int elfPort,
         int notifyPort,
         bool alsoInstallToPayloadManager,
+        Action<string>? onProgress,
         CancellationToken ct = default)
     {
         var sw = Stopwatch.StartNew();
-        PayloadFileInfo info = PayloadLocator.LoadDaemonElf();
         var result = new ToastResult
         {
             TransportUsed = $"Deploy -> ELF:{elfPort}",
             SupportsNativeIcon = true
         };
 
+        void Trace(string msg)
+        {
+            result.DiagnosticTrace.Add(msg);
+            try { onProgress?.Invoke(msg); } catch { }
+        }
+
+        if (!SecurityGuard.ValidateConsoleHost(host, out string cleanHost, out string err))
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = err;
+            Trace($"Validation failed: {err}");
+            return result;
+        }
+        if (!SecurityGuard.ValidatePort(elfPort, out err))
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = err;
+            Trace($"Invalid ELF port {elfPort}: {err}");
+            return result;
+        }
+        if (!SecurityGuard.ValidatePort(notifyPort, out err))
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = err;
+            Trace($"Invalid notify port {notifyPort}: {err}");
+            return result;
+        }
+
+        PayloadFileInfo info;
+        try
+        {
+            info = PayloadLocator.LoadDaemonElf();
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            result.LatencyMs = (int)sw.ElapsedMilliseconds;
+            result.Ok = false;
+            result.Err = ex.Message;
+            Trace($"Failed loading sidecar ELF: {ex.Message}");
+            return result;
+        }
+
+        Trace($"Loaded {info.FileName} ({info.SizeFormatted}, SHA-256 {info.ShortSha256}...)");
+
         // Warn/prefer :9021 (elfldr) over hijacked-thread :9020 loader
         int targetPort = elfPort;
         string? portWarning = null;
         if (targetPort == 9020)
         {
-            if (await Ps5LanDiscovery.TcpPortOpenAsync(host, 9021, 450, ct).ConfigureAwait(false))
+            if (await Ps5LanDiscovery.TcpPortOpenAsync(cleanHost, 9021, 450, ct).ConfigureAwait(false))
             {
                 targetPort = 9021;
                 result.TransportUsed = "Deploy -> ELF:9021";
+                Trace("Detected elfldr on :9021; upgrading deploy target from :9020 -> :9021");
             }
             else
             {
                 portWarning = "Deploying to :9020 (hijacked-thread loader). Prefer elfldr on :9021 for persistent daemons.";
+                Trace(portWarning);
             }
         }
 
@@ -783,9 +871,13 @@ public static class Ps5ToastDaemonClient
         {
             using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
             connectCts.CancelAfter(3000);
-            IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, connectCts.Token).ConfigureAwait(false);
+            IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(cleanHost, connectCts.Token).ConfigureAwait(false);
+            Trace($"Connecting to {targetIp}:{targetPort}...");
+            var connSw = Stopwatch.StartNew();
             using var client = new TcpClient(targetIp.AddressFamily) { NoDelay = true };
             await client.ConnectAsync(targetIp, targetPort, connectCts.Token).ConfigureAwait(false);
+            connSw.Stop();
+            Trace($"Connected to {targetIp}:{targetPort} in {connSw.ElapsedMilliseconds} ms");
 
             using NetworkStream stream = client.GetStream();
             using var writeCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -793,6 +885,7 @@ public static class Ps5ToastDaemonClient
             await stream.WriteAsync(info.Bytes, writeCts.Token).ConfigureAwait(false);
             await stream.FlushAsync(writeCts.Token).ConfigureAwait(false);
             try { client.Client.Shutdown(SocketShutdown.Send); } catch { }
+            Trace($"Sent {info.SizeBytes:N0} bytes to {targetIp}:{targetPort}");
 
             try
             {
@@ -803,6 +896,7 @@ public static class Ps5ToastDaemonClient
                 if (read > 0)
                 {
                     string txt = SecurityGuard.SanitizeText(Encoding.UTF8.GetString(buf, 0, read), 200);
+                    Trace($"Loader replied: {txt}");
                     if (txt.Contains("bind_failed", StringComparison.OrdinalIgnoreCase) ||
                         txt.Contains("error", StringComparison.OrdinalIgnoreCase))
                     {
@@ -813,14 +907,18 @@ public static class Ps5ToastDaemonClient
                         return result;
                     }
                 }
+                else
+                {
+                    Trace("Loader closed stdout cleanly (EOF)");
+                }
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                // Continue to ping verification.
+                Trace("Loader stdout wait timed out (1500 ms); proceeding to ping verification");
             }
-            catch (IOException)
+            catch (IOException ex)
             {
-                // Expected if loader closes socket immediately.
+                Trace($"Loader closed stream ({SecurityGuard.SanitizeText(ex.Message, 80)}); proceeding to ping verification");
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -832,31 +930,41 @@ public static class Ps5ToastDaemonClient
             sw.Stop();
             result.Ok = false;
             result.LatencyMs = (int)sw.ElapsedMilliseconds;
-            result.Err = $"Failed pushing {info.FileName} to {host}:{targetPort}: {ex.Message}";
+            result.Err = $"Failed pushing {info.FileName} to {cleanHost}:{targetPort}: {ex.Message}";
+            Trace(result.Err);
             return result;
         }
 
-        // Progressive backoff ping: covers elfldr spawn + prior-instance teardown (~4.4 s total)
-        foreach (int delayMs in DeployPingBackoffMs)
+        // Progressive backoff ping: covers elfldr spawn + prior-instance teardown (~4.4 s total + ping timeouts)
+        string lastDiag = "No response";
+        for (int attempt = 0; attempt < DeployPingBackoffMs.Length; attempt++)
         {
+            int delayMs = DeployPingBackoffMs[attempt];
             await Task.Delay(delayMs, ct).ConfigureAwait(false);
-            DaemonStatus ping = await PingAsync(host, notifyPort, 700, ct).ConfigureAwait(false);
+            DaemonStatus ping = await PingAsync(cleanHost, notifyPort, 1000, ct).ConfigureAwait(false);
             if (ping.Online)
             {
+                Trace($"Ping #{attempt + 1}/{DeployPingBackoffMs.Length} OK: ps5_toastd v{ping.Version} in {ping.LatencyMs} ms (FW {(string.IsNullOrEmpty(ping.FwVersion) ? "unknown" : ping.FwVersion)}, pid={ping.Pid})");
                 string body = $"Deployed ps5_toastd v{ping.Version} ({info.SizeFormatted}) on :{notifyPort}";
                 string? warn = portWarning;
 
                 if (alsoInstallToPayloadManager &&
-                    await Ps5LanDiscovery.TcpPortOpenAsync(host, DefaultPayloadManagerPort, 300, ct).ConfigureAwait(false))
+                    await Ps5LanDiscovery.TcpPortOpenAsync(cleanHost, DefaultPayloadManagerPort, 300, ct).ConfigureAwait(false))
                 {
-                    ToastResult pm = await InstallToPayloadManagerAsync(host, DefaultPayloadManagerPort, ct).ConfigureAwait(false);
+                    Trace($"Saving {info.FileName} to Payload Manager (:{DefaultPayloadManagerPort})...");
+                    ToastResult pm = await InstallToPayloadManagerAsync(cleanHost, DefaultPayloadManagerPort, ct).ConfigureAwait(false);
                     if (pm.Ok)
                     {
                         body += $" + saved in Payload Manager (:{DefaultPayloadManagerPort})";
+                        Trace($"Payload Manager save OK: {pm.RawBody}");
                     }
-                    else if (string.IsNullOrEmpty(warn))
+                    else
                     {
-                        warn = $"Daemon live, but saving to Payload Manager failed: {pm.Err}";
+                        Trace($"Payload Manager save failed: {pm.Err}");
+                        if (string.IsNullOrEmpty(warn))
+                        {
+                            warn = $"Daemon live, but saving to Payload Manager failed: {pm.Err}";
+                        }
                     }
                 }
 
@@ -864,16 +972,22 @@ public static class Ps5ToastDaemonClient
                 result.Ok = true;
                 result.LatencyMs = (int)sw.ElapsedMilliseconds;
                 result.RawBody = body;
+                result.VerifiedDaemon = ping;
                 result.IconWarning = warn ?? string.Empty;
                 return result;
             }
+
+            lastDiag = string.IsNullOrWhiteSpace(ping.Diagnostic) ? ping.RawMessage : ping.Diagnostic;
+            Trace($"Ping #{attempt + 1}/{DeployPingBackoffMs.Length} failed ({ping.LatencyMs} ms, tcp={ping.TcpConnected}): {lastDiag}");
         }
 
         sw.Stop();
         result.Ok = true;
         result.LatencyMs = (int)sw.ElapsedMilliseconds;
+        result.VerifiedDaemon = null;
+        result.RawBody = $"Pushed {info.FileName} ({info.SizeFormatted}) to {cleanHost}:{targetPort}; daemon ping on :{notifyPort} did not answer yet";
         result.IconWarning = portWarning
-            ?? $"Pushed {info.SizeFormatted} to :{targetPort}, but :{notifyPort} did not answer ping yet. Re-probe shortly.";
+            ?? $"Pushed {info.SizeFormatted} to :{targetPort}, but :{notifyPort} did not answer ping yet. Last ping: {lastDiag}. Re-probe shortly.";
         return result;
     }
 
@@ -885,11 +999,47 @@ public static class Ps5ToastDaemonClient
         int readTimeoutMs,
         CancellationToken ct)
     {
+        IPAddress targetIp;
         using var connectCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         connectCts.CancelAfter(connectTimeoutMs);
-        IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, connectCts.Token).ConfigureAwait(false);
+        try
+        {
+            targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, connectCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return new TcpLineReply(false, true, false, null, $"DNS/connect timed out ({connectTimeoutMs} ms)");
+        }
+        catch (Exception ex)
+        {
+            return new TcpLineReply(false, false, true, null, SecurityGuard.SanitizeText(ex.Message, 120));
+        }
+
         using var client = new TcpClient(targetIp.AddressFamily) { NoDelay = true };
-        await client.ConnectAsync(targetIp, port, connectCts.Token).ConfigureAwait(false);
+        try
+        {
+            await client.ConnectAsync(targetIp, port, connectCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            return new TcpLineReply(false, true, false, null, $"Connect timed out ({connectTimeoutMs} ms)");
+        }
+        catch (SocketException ex)
+        {
+            return new TcpLineReply(false, false, true, null, ex.SocketErrorCode.ToString());
+        }
+        catch (Exception ex)
+        {
+            return new TcpLineReply(false, false, true, null, SecurityGuard.SanitizeText(ex.Message, 120));
+        }
 
         using NetworkStream stream = client.GetStream();
         using var ioCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -903,11 +1053,11 @@ public static class Ps5ToastDaemonClient
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
-            return new TcpLineReply(true, false, null);
+            return new TcpLineReply(true, true, false, null, $"Write timed out ({readTimeoutMs} ms)");
         }
-        catch (IOException)
+        catch (IOException ex)
         {
-            return new TcpLineReply(false, true, null);
+            return new TcpLineReply(true, false, true, null, SecurityGuard.SanitizeText(ex.Message, 100));
         }
 
         // Accumulate fragmented TCP reads until '\n', EOF, or MaxReplyBytes
@@ -922,11 +1072,11 @@ public static class Ps5ToastDaemonClient
             }
             catch (OperationCanceledException) when (!ct.IsCancellationRequested)
             {
-                return new TcpLineReply(true, false, null);
+                return new TcpLineReply(true, true, false, null, $"Read timed out ({readTimeoutMs} ms)");
             }
-            catch (IOException)
+            catch (IOException ex)
             {
-                return new TcpLineReply(false, true, null);
+                return new TcpLineReply(true, false, true, null, SecurityGuard.SanitizeText(ex.Message, 100));
             }
 
             if (read == 0)
@@ -938,15 +1088,15 @@ public static class Ps5ToastDaemonClient
             if (nl >= 0)
             {
                 string line = Encoding.UTF8.GetString(buf, 0, nl).TrimEnd('\r').Trim();
-                return new TcpLineReply(false, false, line);
+                return new TcpLineReply(true, false, false, line, null);
             }
             total += read;
         }
 
         if (total == 0)
         {
-            return new TcpLineReply(false, false, null);
+            return new TcpLineReply(true, false, false, null, "Peer closed without reply");
         }
-        return new TcpLineReply(false, false, Encoding.UTF8.GetString(buf, 0, total).Trim());
+        return new TcpLineReply(true, false, false, Encoding.UTF8.GetString(buf, 0, total).Trim(), null);
     }
 }

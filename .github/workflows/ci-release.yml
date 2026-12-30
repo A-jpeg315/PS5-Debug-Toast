@@ -197,8 +197,9 @@ jobs:
           dotnet publish PS5DebugToast.WinUI/PS5DebugToast.WinUI.csproj -c Release -r win-x64 -p:Platform=x64 --self-contained false -p:WindowsAppSDKSelfContained=false -o "$stage/app"
           $required = @(
             'App.xbf', 'MainWindow.xbf', 'PS5DebugToast.WinUI.pri',
-            'Styles\BrandResources.xbf', 'Views\ConsoleHubPage.xbf',
-            'Views\PresetDeckPage.xbf', 'Views\SequenceDirectorPage.xbf',
+            'Controls\ToasterMascotControl.xbf', 'Styles\BrandResources.xbf',
+            'Views\ConsoleHubPage.xbf', 'Views\PresetDeckPage.xbf',
+            'Views\SequenceDirectorPage.xbf', 'Views\SettingsPage.xbf',
             'Views\ToastStudioPage.xbf'
           )
           foreach ($r in $required) {

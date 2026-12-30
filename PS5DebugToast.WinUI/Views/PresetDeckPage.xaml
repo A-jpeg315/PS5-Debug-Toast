@@ -10,7 +10,7 @@
         <!-- Header & Command Toolbar -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="16">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="Preset Deck"
+                <TextBlock Text="{x:Bind ViewModel.Loc.PresetDeckHeading, Mode=OneWay}"
                            Style="{StaticResource TitleTextBlockStyle}"
                            FontSize="22"
                            AutomationProperties.AutomationId="PresetDeckHeading" />
@@ -30,15 +30,15 @@
             <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
                 <AutoSuggestBox x:Name="PresetSearchBox"
                                 Width="230"
-                                PlaceholderText="Filter presets..."
+                                PlaceholderText="{x:Bind ViewModel.Loc.FilterPresetsPlaceholder, Mode=OneWay}"
                                 QueryIcon="Find"
                                 Text="{x:Bind ViewModel.SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                 AutomationProperties.AutomationId="PresetSearchBox"
                                 AutomationProperties.Name="Filter presets by title, subtitle, or category" />
 
                 <ToggleSwitch IsOn="{x:Bind ViewModel.ClickToSend, Mode=TwoWay}"
-                              OnContent="Click sends"
-                              OffContent="Click edits"
+                              OnContent="{x:Bind ViewModel.Loc.ClickSends, Mode=OneWay}"
+                              OffContent="{x:Bind ViewModel.Loc.ClickEdits, Mode=OneWay}"
                               MinWidth="0"
                               Margin="6,0,2,0"
                               VerticalAlignment="Center"
@@ -46,8 +46,8 @@
                               AutomationProperties.Name="Send immediately when clicking a preset" />
 
                 <ToggleSwitch IsOn="{x:Bind ViewModel.UseNativeTrophyForPresets, Mode=TwoWay}"
-                              OnContent="Native PS5 UI"
-                              OffContent="Debug / Orbis"
+                              OnContent="{x:Bind ViewModel.Loc.NativePs5Ui, Mode=OneWay}"
+                              OffContent="{x:Bind ViewModel.Loc.DebugOrbis, Mode=OneWay}"
                               MinWidth="0"
                               Margin="2,0,2,0"
                               VerticalAlignment="Center"
@@ -61,7 +61,7 @@
                         AutomationProperties.Name="Fire random preset">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon Glyph="&#xE8B1;" FontSize="13" />
-                        <TextBlock Text="Random" />
+                        <TextBlock Text="{x:Bind ViewModel.Loc.Random, Mode=OneWay}" />
                     </StackPanel>
                 </Button>
 
@@ -256,7 +256,7 @@
                        Style="{StaticResource BodyTextBlockStyle}"
                        Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                        HorizontalAlignment="Center" />
-            <Button Content="Show all presets"
+            <Button Content="{x:Bind ViewModel.Loc.ShowAllPresets, Mode=OneWay}"
                     Command="{x:Bind ViewModel.ClearFiltersCommand}"
                     HorizontalAlignment="Center"
                     Margin="0,4,0,0" />

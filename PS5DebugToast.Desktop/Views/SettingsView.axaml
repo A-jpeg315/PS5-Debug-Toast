@@ -1,0 +1,175 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:PS5DebugToast.Desktop.ViewModels"
+             xmlns:core="using:PS5DebugToast.Core"
+             x:Class="PS5DebugToast.Desktop.Views.SettingsView"
+             x:DataType="vm:DesktopMainViewModel">
+    <ScrollViewer>
+        <StackPanel Margin="24,18,24,28" Spacing="16" MaxWidth="1160">
+            <TextBlock Text="{Binding Loc.SettingsHeading}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+            <!-- Language & Region -->
+            <TextBlock Text="{Binding Loc.LanguageSection}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,4,0,-8" />
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconGlobe}" Stroke="{DynamicResource BrandAccentHoverBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.DisplayLanguageHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.DisplayLanguageDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Border Grid.Column="2" Padding="8,4" CornerRadius="12" Background="{DynamicResource StatusOkBgBrush}" BorderBrush="{DynamicResource StatusOkBorderBrush}" BorderThickness="1" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.LanguageCoverageNote}" FontSize="10.5" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource StatusOkBrush}" />
+                    </Border>
+                    <ComboBox Grid.Column="3" MinWidth="220"
+                              ItemsSource="{Binding Languages}"
+                              DisplayMemberBinding="{Binding DisplayLabel}"
+                              SelectedValueBinding="{Binding Code}"
+                              SelectedValue="{Binding SelectedLanguage, Mode=TwoWay}"
+                              VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Accessibility -->
+            <TextBlock Text="{Binding Loc.AccessibilitySection}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,-8" />
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconPalette}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.ThemeHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.ThemeDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" MinWidth="180"
+                              ItemsSource="{Binding ThemeOptions}"
+                              DisplayMemberBinding="{Binding Label}"
+                              SelectedValueBinding="{Binding Key}"
+                              SelectedValue="{Binding SelectedThemeMode, Mode=TwoWay}"
+                              VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconZap}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.ReduceMotionHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.ReduceMotionDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2" IsChecked="{Binding ReduceMotion, Mode=TwoWay}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconType}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.TextScaleHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.TextScaleDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ComboBox Grid.Column="2" MinWidth="120"
+                              ItemsSource="{Binding TextScaleOptions}"
+                              DisplayMemberBinding="{Binding Label}"
+                              SelectedValueBinding="{Binding Percent}"
+                              SelectedValue="{Binding TextScalePercent, Mode=TwoWay}"
+                              VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconKeyboard}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.HighContrastFocusHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.HighContrastFocusDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2" IsChecked="{Binding HighContrastFocus, Mode=TwoWay}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconKeyboard}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.KeyboardHintsHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.KeyboardHintsDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2" IsChecked="{Binding ShowKeyboardHints, Mode=TwoWay}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Startup & Behavior -->
+            <TextBlock Text="{Binding Loc.GeneralSection}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,-8" />
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconRefresh}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.AutoProbeHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.AutoProbeDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2" IsChecked="{Binding AutoProbeOnStartup, Mode=TwoWay}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconSend}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.ClickToSendHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.ClickToSendDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2" IsChecked="{Binding ClickToSend, Mode=TwoWay}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconGamepad}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.NativePresetsHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.NativePresetsDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="2" IsChecked="{Binding UseNativeTrophyForPresets, Mode=TwoWay}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+
+            <!-- Keyboard Shortcuts Reference -->
+            <TextBlock Text="{Binding Loc.KeyboardShortcutsSection}" FontSize="13" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" Margin="0,6,0,-8" />
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="10">
+                    <Border Grid.Row="0" Grid.Column="0" Padding="8,3" CornerRadius="4" Background="{DynamicResource DeskSurfaceAltBrush}" BorderBrush="{DynamicResource DeskStrokeStrongBrush}" BorderThickness="1,1,1,2">
+                        <TextBlock Text="F1 – F8" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Border>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="{Binding Loc.ShortcutFirePresets}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <Border Grid.Row="0" Grid.Column="2" Padding="8,3" CornerRadius="4" Background="{DynamicResource DeskSurfaceAltBrush}" BorderBrush="{DynamicResource DeskStrokeStrongBrush}" BorderThickness="1,1,1,2">
+                        <TextBlock Text="Esc" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Border>
+                    <TextBlock Grid.Row="0" Grid.Column="3" Text="{Binding Loc.ShortcutStopSequence}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <Border Grid.Row="1" Grid.Column="0" Padding="8,3" CornerRadius="4" Background="{DynamicResource DeskSurfaceAltBrush}" BorderBrush="{DynamicResource DeskStrokeStrongBrush}" BorderThickness="1,1,1,2">
+                        <TextBlock Text="Ctrl + L" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="1" Text="{Binding Loc.ShortcutToggleLog}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+
+                    <Border Grid.Row="1" Grid.Column="2" Padding="8,3" CornerRadius="4" Background="{DynamicResource DeskSurfaceAltBrush}" BorderBrush="{DynamicResource DeskStrokeStrongBrush}" BorderThickness="1,1,1,2">
+                        <TextBlock Text="Ctrl + 1–5" FontFamily="{StaticResource MonoFontFamily}" FontSize="11.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                    </Border>
+                    <TextBlock Grid.Row="1" Grid.Column="3" Text="{Binding Loc.ShortcutSwitchTabs}" VerticalAlignment="Center" TextWrapping="Wrap" Foreground="{DynamicResource TextPrimaryBrush}" />
+                </Grid>
+            </Border>
+
+            <!-- Reset Defaults -->
+            <Border Classes="DeskPanel" Padding="16">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <Path Data="{StaticResource IconRotateCcw}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="18" Height="18" Stretch="Uniform" VerticalAlignment="Center" />
+                    <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding Loc.ResetSettingsHeader}" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
+                        <TextBlock Text="{Binding Loc.ResetSettingsDesc}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="Chip" Content="{Binding Loc.ResetSettingsBtn}" Command="{Binding ResetSettingsDefaultsCommand}" VerticalAlignment="Center" />
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

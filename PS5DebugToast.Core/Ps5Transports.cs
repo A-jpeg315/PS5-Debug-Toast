@@ -20,6 +20,8 @@ public sealed class ToastResult
     public bool IsNativeTemplate { get; set; }
     public int LatencyMs { get; set; }
     public string IconWarning { get; set; } = string.Empty;
+    public DaemonStatus? VerifiedDaemon { get; set; }
+    public List<string> DiagnosticTrace { get; set; } = [];
 }
 
 public sealed class ToastRequestOptions

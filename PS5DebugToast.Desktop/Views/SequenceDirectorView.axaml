@@ -5,25 +5,25 @@
              x:DataType="vm:DesktopMainViewModel">
     <Grid RowDefinitions="Auto,Auto,*" Margin="24,18,24,20" RowSpacing="12">
         <Grid ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="10">
-            <TextBlock Text="Sequence Director" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
+            <TextBlock Text="{Binding Loc.SequenceHeading}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
             <ComboBox Grid.Column="1" Width="300" ItemsSource="{Binding SequencePresets}" SelectedItem="{Binding SelectedSequence, Mode=TwoWay}" DisplayMemberBinding="{Binding DisplayName}" />
             <NumericUpDown Grid.Column="2" Width="138" Value="{Binding SequenceDelay, Mode=TwoWay}" Minimum="0.35" Maximum="60" Increment="0.15" FormatString="0.00s" />
-            <CheckBox Grid.Column="3" Content="Loop" IsChecked="{Binding SequenceLoop, Mode=TwoWay}" VerticalAlignment="Center" />
+            <CheckBox Grid.Column="3" Content="{Binding Loc.Loop}" IsChecked="{Binding SequenceLoop, Mode=TwoWay}" VerticalAlignment="Center" />
             <StackPanel Grid.Column="4" Orientation="Horizontal" Spacing="8">
-                <Button Classes="Accent" Content="Play" Command="{Binding RunSequenceCommand}" IsEnabled="{Binding !IsSequenceRunning}" />
-                <Button Classes="Chip" Content="Stop" Command="{Binding StopSequenceCommand}" IsEnabled="{Binding IsSequenceRunning}" />
+                <Button Classes="Accent" Content="{Binding Loc.Play}" Command="{Binding RunSequenceCommand}" IsEnabled="{Binding !IsSequenceRunning}" />
+                <Button Classes="Chip" Content="{Binding Loc.Stop}" Command="{Binding StopSequenceCommand}" IsEnabled="{Binding IsSequenceRunning}" />
             </StackPanel>
         </Grid>
 
         <ProgressBar Grid.Row="1" Minimum="0" Maximum="100" Value="{Binding ProgressPercent}" Height="4" CornerRadius="2"
-                     Foreground="{StaticResource BrandAccentHoverBrush}" Background="{StaticResource DeskSurfaceAltBrush}" />
+                     Foreground="{DynamicResource BrandAccentHoverBrush}" Background="{DynamicResource DeskSurfaceAltBrush}" />
 
         <Grid Grid.Row="2" ColumnDefinitions="1.1*,1*" ColumnSpacing="16">
             <Border Grid.Column="0" Classes="DeskPanel" Padding="14">
                 <Grid RowDefinitions="Auto,*" RowSpacing="10">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="{Binding SequenceStatusText}" FontSize="12" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextSecondaryBrush}" VerticalAlignment="Center" />
-                        <Button Grid.Column="1" Classes="Chip" Content="Add from Studio" Command="{Binding AppendStudioToastCommand}" />
+                        <TextBlock Text="{Binding SequenceStatusText}" FontSize="12" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextSecondaryBrush}" VerticalAlignment="Center" />
+                        <Button Grid.Column="1" Classes="Chip" Content="{Binding Loc.AddFromStudio}" Command="{Binding AppendStudioToastCommand}" />
                     </Grid>
                     <ScrollViewer Grid.Row="1">
                         <ItemsControl ItemsSource="{Binding SequenceSteps}">
@@ -56,9 +56,9 @@
                     <TextBlock Text="Title | Subtitle | IconKeyOrUri | delaySec (min 0.35)" FontSize="11.5" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextSecondaryBrush}" />
                     <TextBox Grid.Row="1" Text="{Binding SequenceScript, Mode=TwoWay}" AcceptsReturn="True" TextWrapping="Wrap" FontFamily="{StaticResource MonoFontFamily}" FontSize="12" />
                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                        <TextBox Watermark="New sequence name..." Text="{Binding NewSequenceName, Mode=TwoWay}" />
-                        <Button Grid.Column="1" Classes="Chip" Content="Save Copy" Command="{Binding SaveCustomSequenceCommand}" />
-                        <Button Grid.Column="2" Classes="Chip" Content="Delete" Command="{Binding DeleteSelectedSequenceCommand}" IsEnabled="{Binding CanDeleteSelected}" />
+                        <TextBox Watermark="{Binding Loc.SequenceNamePlaceholder}" Text="{Binding NewSequenceName, Mode=TwoWay}" />
+                        <Button Grid.Column="1" Classes="Chip" Content="{Binding Loc.SaveCopy}" Command="{Binding SaveCustomSequenceCommand}" />
+                        <Button Grid.Column="2" Classes="Chip" Content="{Binding Loc.Delete}" Command="{Binding DeleteSelectedSequenceCommand}" IsEnabled="{Binding CanDeleteSelected}" />
                     </Grid>
                 </Grid>
             </Border>

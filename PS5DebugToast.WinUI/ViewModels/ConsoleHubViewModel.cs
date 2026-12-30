@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Xaml.Controls;
@@ -22,10 +23,34 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
         : "Sidecar payloads/ps5_toastd.elf not found.";
 
     [ObservableProperty]
-    public partial string DaemonBadgeText { get; set; } = "Not Deployed";
+    public partial DaemonBadgeState DaemonState { get; set; } = DaemonBadgeState.Unknown;
+
+    [ObservableProperty]
+    public partial string DaemonBadgeText { get; set; } = "Not Checked";
 
     [ObservableProperty]
     public partial string DaemonDetailText { get; set; } = "Deploy ps5_toastd.elf for <10 ms dispatch, native cxml:// icons, and InteractiveToastTemplateB buttons.";
+
+    [ObservableProperty]
+    public partial string ActiveElfHeadline { get; set; } = "Checking PS5 connection...";
+
+    [ObservableProperty]
+    public partial string ActiveElfSubline { get; set; } = "Run Re-Probe or Deploy to PS5 to verify whether ps5_toastd.elf is active.";
+
+    [ObservableProperty]
+    public partial string LastProbedText { get; set; } = "Not checked yet";
+
+    [ObservableProperty]
+    public partial string BusyStatusText { get; set; } = string.Empty;
+
+    [ObservableProperty]
+    public partial ToasterState ToasterState { get; set; } = ToasterState.Sleeping;
+
+    [ObservableProperty]
+    public partial int ToasterPopNonce { get; set; }
+
+    [ObservableProperty]
+    public partial string ToasterStatusChip { get; set; } = "Sleeping · Idle";
 
     [ObservableProperty]
     public partial bool IsBusy { get; set; }
@@ -93,8 +118,62 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
         HealthServices.Add(new ServiceProbeVm(new ServiceProbeResult("bridge", "PS5Upload Bridge", "HTTP :19113", false, 0, "Optional fallback")));
     }
 
-    public void ApplyHealthReport(ConsoleHealthReport report)
+    public void ApplyIdleSkippedProbeState()
     {
+        DaemonState = DaemonBadgeState.Unknown;
+        DaemonBadgeText = _main.Loc["BadgeOffline"];
+        ActiveElfHeadline = "Auto-probe paused on startup";
+        ActiveElfSubline = "Click Re-Probe or Deploy to PS5 to check connection status.";
+        ToasterState = ToasterState.Sleeping;
+        ToasterStatusChip = _main.Loc["ToasterSleeping"];
+    }
+
+    public void RefreshLocalizedLabels()
+    {
+        DaemonBadgeText = DaemonState switch
+        {
+            DaemonBadgeState.Active => _main.Loc.Format("BadgeElfActive", _main.LastHealth?.DaemonVersion is { Length: > 0 } dv ? dv : "?"),
+            DaemonBadgeState.ReadyToDeploy => _main.Loc["BadgeElfNotActive"],
+            DaemonBadgeState.Busy => _main.Loc["BadgeDeploying"],
+            DaemonBadgeState.Failed => _main.Loc["BadgeDeployFailed"],
+            DaemonBadgeState.Offline => _main.Loc["BadgeOffline"],
+            _ => DaemonBadgeText
+        };
+        ToasterStatusChip = ToasterState switch
+        {
+            ToasterState.Cooking => _main.Loc["ToasterCooking"],
+            ToasterState.Popped => _main.Loc["ToasterPopped"],
+            ToasterState.Burnt => _main.Loc["ToasterBurnt"],
+            _ => _main.Loc["ToasterSleeping"]
+        };
+    }
+
+    public void ApplyNoHostState(ConsoleHealthReport report, string checkedAtText)
+    {
+        LastProbedText = checkedAtText;
+        HealthSummaryText = report.Summary;
+        HealthServices.Clear();
+        foreach (ServiceProbeResult s in report.Services)
+        {
+            HealthServices.Add(new ServiceProbeVm(s));
+        }
+        HasDaemonTelemetry = false;
+        HasDaemonConflicts = false;
+        DaemonState = DaemonBadgeState.Offline;
+        DaemonBadgeText = "No PS5 IP";
+        ActiveElfHeadline = "No PS5 IP configured";
+        ActiveElfSubline = "Enter your PS5 IP in the top bar or click Scan LAN below.";
+        DaemonDetailText = "Set a target PS5 IP before deploying ps5_toastd.elf.";
+        ToasterState = ToasterState.Sleeping;
+        ToasterStatusChip = "Sleeping · Waiting for PS5 IP";
+    }
+
+    public void ApplyHealthReport(ConsoleHealthReport report, string? checkedAtText = null)
+    {
+        if (!string.IsNullOrEmpty(checkedAtText))
+        {
+            LastProbedText = checkedAtText;
+        }
         HealthSummaryText = report.Summary;
         HealthServices.Clear();
         foreach (ServiceProbeResult s in report.Services)
@@ -102,31 +181,142 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
             HealthServices.Add(new ServiceProbeVm(s));
         }
 
-        if (report.DaemonOnline)
+        if (!string.IsNullOrEmpty(report.HostValidationError))
         {
-            DaemonBadgeText = $"Live v{report.DaemonVersion}";
+            HasDaemonTelemetry = false;
+            HasDaemonConflicts = false;
+            DaemonState = DaemonBadgeState.Failed;
+            DaemonBadgeText = "Invalid Host";
+            ActiveElfHeadline = "Invalid PS5 address";
+            ActiveElfSubline = report.HostValidationError;
+            DaemonDetailText = report.HostValidationError;
+            ToasterState = ToasterState.Burnt;
+            ToasterStatusChip = "Burnt · Invalid PS5 address";
+        }
+        else if (report.DaemonOnline)
+        {
+            string ver = string.IsNullOrWhiteSpace(report.DaemonVersion) ? "?" : report.DaemonVersion;
+            DaemonState = DaemonBadgeState.Active;
+            DaemonBadgeText = $"ELF Active · v{ver}";
+            ActiveElfHeadline = $"ps5_toastd.elf is ACTIVE (v{ver})";
+            ActiveElfSubline = report.DaemonInteractive
+                ? $"Connected to {_main.SelectedHost}:{_main.TcpNotifyPort} · Native icons + Interactive buttons · FW {(string.IsNullOrEmpty(report.DaemonFwVersion) ? "unknown" : report.DaemonFwVersion)}"
+                : $"Connected to {_main.SelectedHost}:{_main.TcpNotifyPort} · Native Orbis icons · FW {(string.IsNullOrEmpty(report.DaemonFwVersion) ? "unknown" : report.DaemonFwVersion)}";
             DaemonDetailText = report.DaemonInteractive
                 ? $"Running on :{_main.TcpNotifyPort} with full Orbis icons + InteractiveToastTemplateB support."
                 : $"Running on :{_main.TcpNotifyPort} with native Orbis icons.";
+            ToasterState = ToasterState.Popped;
+            ToasterPopNonce++;
+            ToasterStatusChip = $"Click! Cooked & Active (v{ver})";
             ApplyTelemetry(
                 report.DaemonFwVersion, report.DaemonPid, report.DaemonRestMode,
                 report.DaemonResumes, report.DaemonKstuffLoaded, report.DaemonKstuffResumeGate,
                 report.DaemonShadowMountLoaded, report.DaemonCompanions, report.DaemonConflicts);
         }
-        else if (report.Elf9021Open || report.Elf9020Open)
+        else if (report.Notify6969Open)
         {
             HasDaemonTelemetry = false;
             HasDaemonConflicts = false;
-            DaemonBadgeText = "Ready to Deploy";
-            DaemonDetailText = $"elfldr is reachable on {_main.SelectedHost}. Click Deploy to start ps5_toastd.elf.";
+            DaemonState = DaemonBadgeState.GenericListener;
+            DaemonBadgeText = "No ELF · Generic";
+            ActiveElfHeadline = $"TCP :{_main.TcpNotifyPort} open — no ps5_toastd.elf active";
+            ActiveElfSubline = "A generic listener answered TCP connect, not ps5_toastd.elf. Deploy ps5_toastd.elf for native icons & interactive buttons.";
+            DaemonDetailText = $"Generic TCP listener on :{_main.TcpNotifyPort}. Deploy ps5_toastd.elf for full features.";
+            if (ToasterState != ToasterState.Burnt)
+            {
+                ToasterState = ToasterState.Sleeping;
+                ToasterStatusChip = "Sleeping · Waiting for ELF";
+            }
+        }
+        else if (report.ElfPrimaryOpen || report.Elf9021Open || report.Elf9020Open)
+        {
+            HasDaemonTelemetry = false;
+            HasDaemonConflicts = false;
+            int openPort = report.Elf9021Open ? 9021 : (report.ElfPrimaryOpen ? _main.ElfLoaderPort : 9020);
+            DaemonState = DaemonBadgeState.ReadyToDeploy;
+            DaemonBadgeText = "ELF Not Active";
+            ActiveElfHeadline = "PS5 Online — No .elf Active";
+            ActiveElfSubline = $"elfldr is listening on {_main.SelectedHost}:{openPort}, but ps5_toastd.elf is not running on :{_main.TcpNotifyPort}. Click Deploy to PS5 to activate it.";
+            DaemonDetailText = $"elfldr is reachable on {_main.SelectedHost}:{openPort}. Click Deploy to start ps5_toastd.elf.";
+            if (ToasterState != ToasterState.Burnt)
+            {
+                ToasterState = ToasterState.Sleeping;
+                ToasterStatusChip = "Sleeping · Ready to Cook";
+            }
+        }
+        else if (report.Ps5UploadOnline)
+        {
+            HasDaemonTelemetry = false;
+            HasDaemonConflicts = false;
+            DaemonState = DaemonBadgeState.Offline;
+            DaemonBadgeText = "Bridge Only";
+            ActiveElfHeadline = "PS5Upload bridge only — No .elf Active";
+            ActiveElfSubline = $"Direct PS5 ports on {_main.SelectedHost} are closed. PS5Upload v{report.Ps5UploadVersion} is available as text-only fallback.";
+            DaemonDetailText = "Direct PS5 ports closed. Power on PS5 with elfldr active to deploy ps5_toastd.elf.";
+            if (ToasterState != ToasterState.Burnt)
+            {
+                ToasterState = ToasterState.Sleeping;
+                ToasterStatusChip = "Sleeping · Bridge Only";
+            }
         }
         else
         {
             HasDaemonTelemetry = false;
             HasDaemonConflicts = false;
+            DaemonState = DaemonBadgeState.Offline;
             DaemonBadgeText = "Offline";
+            ActiveElfHeadline = "Console Offline — No .elf Active";
+            ActiveElfSubline = $"No PS5 services reachable on {_main.SelectedHost}. Power on PS5 with elfldr (:{_main.ElfLoaderPort}) active, or check your IP / firewall.";
             DaemonDetailText = "Power on PS5 with elfldr (:9021/:9020) active, then deploy or export ps5_toastd.elf.";
+            if (ToasterState != ToasterState.Burnt)
+            {
+                ToasterState = ToasterState.Sleeping;
+                ToasterStatusChip = "Sleeping · Idle";
+            }
         }
+    }
+
+    public void ApplyDaemonPing(DaemonStatus ping, string checkedAtText)
+    {
+        string ver = string.IsNullOrWhiteSpace(ping.Version) ? "?" : ping.Version;
+        LastProbedText = checkedAtText;
+        DaemonState = DaemonBadgeState.Active;
+        DaemonBadgeText = $"ELF Active · v{ver}";
+        ActiveElfHeadline = $"ps5_toastd.elf is ACTIVE (v{ver})";
+        ActiveElfSubline = ping.SupportsInteractive
+            ? $"Connected to {_main.SelectedHost}:{_main.TcpNotifyPort} · Native icons + Interactive buttons · {ping.LatencyMs} ms"
+            : $"Connected to {_main.SelectedHost}:{_main.TcpNotifyPort} · Native Orbis icons · {ping.LatencyMs} ms";
+        DaemonDetailText = ping.SupportsInteractive
+            ? $"Running on :{_main.TcpNotifyPort} with full Orbis icons + InteractiveToastTemplateB support."
+            : $"Running on :{_main.TcpNotifyPort} with native Orbis icons.";
+        ToasterState = ToasterState.Popped;
+        ToasterPopNonce++;
+        ToasterStatusChip = $"Click! Cooked & Active (v{ver})";
+        ApplyTelemetry(
+            ping.FwVersion, ping.Pid, ping.RestMode, ping.Resumes,
+            ping.KstuffLoaded, ping.KstuffResumeGate, ping.ShadowMountLoaded,
+            ping.Companions, ping.Conflicts);
+
+        string detail = ping.SupportsInteractive
+            ? $"ps5_toastd v{ver} · Native + Interactive"
+            : $"ps5_toastd v{ver} · Native icons";
+        if (!string.IsNullOrEmpty(ping.FwVersion) && ping.FwVersion != "unknown")
+        {
+            detail += $" · FW {ping.FwVersion}";
+        }
+        var updatedDaemonRow = new ServiceProbeVm(
+            new ServiceProbeResult("daemon", "ps5_toastd / Notify", $"TCP :{_main.TcpNotifyPort}", true, ping.LatencyMs, detail));
+        int existingIdx = -1;
+        for (int i = 0; i < HealthServices.Count; i++)
+        {
+            if (string.Equals(HealthServices[i].Label, updatedDaemonRow.Label, StringComparison.OrdinalIgnoreCase))
+            {
+                existingIdx = i;
+                break;
+            }
+        }
+        if (existingIdx >= 0) HealthServices[existingIdx] = updatedDaemonRow;
+        else HealthServices.Insert(0, updatedDaemonRow);
     }
 
     private void ApplyTelemetry(
@@ -154,35 +344,128 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     public async Task DeployDaemonAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
-        DaemonBadgeText = "Deploying...";
+
+        string host = string.Empty;
+        int elfPort = 9021;
+        int notifyPort = 6969;
+
+        await _main.EnqueueAsync(() =>
+        {
+            host = (_main.SelectedHost ?? string.Empty).Trim();
+            elfPort = _main.ElfLoaderPort;
+            notifyPort = _main.TcpNotifyPort;
+        }).ConfigureAwait(false);
+
+        if (!SecurityGuard.ValidateConsoleHost(host, out string cleanHost, out string validationErr))
+        {
+            _main.Enqueue(() =>
+            {
+                DaemonState = DaemonBadgeState.Failed;
+                DaemonBadgeText = "Invalid Host";
+                ActiveElfHeadline = "Cannot deploy — check PS5 IP";
+                ActiveElfSubline = validationErr;
+            });
+            _main.Log($"DEPLOY ABORTED: {validationErr}");
+            _main.ShowBanner("Cannot deploy", validationErr, InfoBarSeverity.Warning);
+            return;
+        }
+
+        await _main.EnqueueAsync(() =>
+        {
+            IsBusy = true;
+            DaemonState = DaemonBadgeState.Busy;
+            DaemonBadgeText = "Deploying...";
+            ActiveElfHeadline = $"Deploying ps5_toastd.elf to {cleanHost}...";
+            ActiveElfSubline = $"Sending payload to :{elfPort} and verifying daemon on :{notifyPort}...";
+            BusyStatusText = "Starting deploy...";
+            ToasterState = ToasterState.Cooking;
+            ToasterStatusChip = "Cooking · Deploying ELF...";
+        }).ConfigureAwait(false);
+
+        var cookSw = Stopwatch.StartNew();
         try
         {
             ToastResult res = await Ps5ToastDaemonClient
-                .DeployDaemonElfAsync(_main.SelectedHost, _main.ElfLoaderPort, _main.TcpNotifyPort)
+                .DeployDaemonElfAsync(
+                    cleanHost, elfPort, notifyPort, true,
+                    msg => _main.Enqueue(() =>
+                    {
+                        BusyStatusText = msg;
+                        _main.Log($"DEPLOY · {msg}");
+                    }))
                 .ConfigureAwait(false);
 
-            _main.Enqueue(() =>
+            if (cookSw.ElapsedMilliseconds < 450)
             {
-                if (res.Ok)
+                await Task.Delay((int)(450 - cookSw.ElapsedMilliseconds)).ConfigureAwait(false);
+            }
+
+            if (res.Ok && res.VerifiedDaemon is { Online: true } live)
+            {
+                _main.ApplyVerifiedDaemon(live, "deploy");
+                _main.Enqueue(() =>
                 {
                     _main.Log($"DEPLOY OK [{res.TransportUsed}] {res.LatencyMs}ms — {res.RawBody}");
-                    _main.ShowBanner("ps5_toastd.elf deployed",
+                    _main.ShowBanner("ps5_toastd.elf active",
                         string.IsNullOrEmpty(res.IconWarning) ? res.RawBody : res.IconWarning,
                         string.IsNullOrEmpty(res.IconWarning) ? InfoBarSeverity.Success : InfoBarSeverity.Warning);
-                }
-                else
+                });
+                await _main.ProbeAsync().ConfigureAwait(false);
+            }
+            else if (res.Ok)
+            {
+                await _main.EnqueueAsync(() =>
                 {
+                    DaemonState = DaemonBadgeState.PushedUnverified;
+                    DaemonBadgeText = "Pushed · Unverified";
+                    ActiveElfHeadline = "Payload sent — waiting for daemon reply";
+                    ActiveElfSubline = string.IsNullOrEmpty(res.IconWarning) ? res.RawBody : res.IconWarning;
+                    DaemonDetailText = ActiveElfSubline;
+                    ToasterState = ToasterState.Burnt;
+                    ToasterStatusChip = "Burnt · Ping Unverified";
+                    _main.Log($"DEPLOY UNVERIFIED [{res.TransportUsed}] {res.LatencyMs}ms — {res.IconWarning}");
+                    _main.ShowBanner("Payload sent (unverified)", ActiveElfSubline, InfoBarSeverity.Warning);
+                }).ConfigureAwait(false);
+                await _main.ProbeAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                await _main.EnqueueAsync(() =>
+                {
+                    DaemonState = DaemonBadgeState.Failed;
                     DaemonBadgeText = "Deploy Failed";
-                    _main.Log($"DEPLOY FAIL — {res.Err}");
+                    ActiveElfHeadline = "Deploy failed";
+                    ActiveElfSubline = res.Err;
+                    DaemonDetailText = res.Err;
+                    ToasterState = ToasterState.Burnt;
+                    ToasterStatusChip = "Burnt · Deploy Failed";
+                    _main.Log($"DEPLOY FAIL [{res.TransportUsed}] — {res.Err}");
                     _main.ShowBanner("Deploy failed", res.Err, InfoBarSeverity.Error);
-                }
-            });
-            await _main.ProbeAsync().ConfigureAwait(false);
+                }).ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            await _main.EnqueueAsync(() =>
+            {
+                DaemonState = DaemonBadgeState.Failed;
+                DaemonBadgeText = "Deploy Failed";
+                ActiveElfHeadline = "Deploy error";
+                ActiveElfSubline = ex.Message;
+                DaemonDetailText = ex.Message;
+                ToasterState = ToasterState.Burnt;
+                ToasterStatusChip = "Burnt · Deploy Error";
+                _main.Log($"DEPLOY EXCEPTION — {ex.Message}");
+                _main.ShowBanner("Deploy failed", ex.Message, InfoBarSeverity.Error);
+            }).ConfigureAwait(false);
         }
         finally
         {
-            _main.Enqueue(() => IsBusy = false);
+            await _main.EnqueueAsync(() =>
+            {
+                IsBusy = false;
+                BusyStatusText = string.Empty;
+            }).ConfigureAwait(false);
         }
     }
 
@@ -190,31 +473,65 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     public async Task InstallToPayloadManagerAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
+        string host = string.Empty;
+        await _main.EnqueueAsync(() =>
+        {
+            host = _main.SelectedHost;
+            IsBusy = true;
+            BusyStatusText = "Uploading to Payload Manager (:8084)...";
+            ToasterState = ToasterState.Cooking;
+            ToasterStatusChip = "Cooking · Uploading ELF...";
+        }).ConfigureAwait(false);
+
+        var cookSw = Stopwatch.StartNew();
         try
         {
             ToastResult res = await Ps5ToastDaemonClient
-                .InstallToPayloadManagerAsync(_main.SelectedHost, Ps5ToastDaemonClient.DefaultPayloadManagerPort)
+                .InstallToPayloadManagerAsync(host, Ps5ToastDaemonClient.DefaultPayloadManagerPort)
                 .ConfigureAwait(false);
 
-            _main.Enqueue(() =>
+            if (cookSw.ElapsedMilliseconds < 400)
+            {
+                await Task.Delay((int)(400 - cookSw.ElapsedMilliseconds)).ConfigureAwait(false);
+            }
+
+            await _main.EnqueueAsync(() =>
             {
                 if (res.Ok)
                 {
+                    ToasterState = ToasterState.Popped;
+                    ToasterPopNonce++;
+                    ToasterStatusChip = "Click! Saved to Payload Mgr";
                     _main.Log($"PLDMGR OK [{res.TransportUsed}] {res.LatencyMs}ms — {res.RawBody}");
                     _main.ShowBanner("Saved to Payload Manager", res.RawBody, InfoBarSeverity.Success);
                 }
                 else
                 {
+                    ToasterState = ToasterState.Burnt;
+                    ToasterStatusChip = "Burnt · Upload Failed";
                     _main.Log($"PLDMGR FAIL — {res.Err}");
                     _main.ShowBanner("Payload Manager upload failed", res.Err, InfoBarSeverity.Error);
                 }
-            });
+            }).ConfigureAwait(false);
             await _main.ProbeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await _main.EnqueueAsync(() =>
+            {
+                ToasterState = ToasterState.Burnt;
+                ToasterStatusChip = "Burnt · Upload Error";
+                _main.Log($"PLDMGR EXCEPTION — {ex.Message}");
+                _main.ShowBanner("Payload Manager upload failed", ex.Message, InfoBarSeverity.Error);
+            }).ConfigureAwait(false);
         }
         finally
         {
-            _main.Enqueue(() => IsBusy = false);
+            await _main.EnqueueAsync(() =>
+            {
+                IsBusy = false;
+                BusyStatusText = string.Empty;
+            }).ConfigureAwait(false);
         }
     }
 
@@ -222,34 +539,77 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     public async Task PingDaemonAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
+        string host = string.Empty;
+        int notifyPort = 6969;
+        await _main.EnqueueAsync(() =>
+        {
+            host = _main.SelectedHost;
+            notifyPort = _main.TcpNotifyPort;
+            IsBusy = true;
+            BusyStatusText = $"Pinging {host}:{notifyPort}...";
+            ToasterState = ToasterState.Cooking;
+            ToasterStatusChip = "Cooking · Pinging daemon...";
+        }).ConfigureAwait(false);
+
+        var cookSw = Stopwatch.StartNew();
         try
         {
-            DaemonStatus ping = await Ps5ToastDaemonClient.PingAsync(_main.SelectedHost, _main.TcpNotifyPort, 1000).ConfigureAwait(false);
-            _main.Enqueue(() =>
+            DaemonStatus ping = await Ps5ToastDaemonClient.PingAsync(host, notifyPort, 1200).ConfigureAwait(false);
+            if (cookSw.ElapsedMilliseconds < 400)
             {
-                if (ping.Online)
+                await Task.Delay((int)(400 - cookSw.ElapsedMilliseconds)).ConfigureAwait(false);
+            }
+            if (ping.Online)
+            {
+                _main.ApplyVerifiedDaemon(ping, "ping");
+                _main.Enqueue(() =>
                 {
-                    DaemonBadgeText = $"Live v{ping.Version}";
-                    ApplyTelemetry(
-                        ping.FwVersion, ping.Pid, ping.RestMode, ping.Resumes,
-                        ping.KstuffLoaded, ping.KstuffResumeGate, ping.ShadowMountLoaded,
-                        ping.Companions, ping.Conflicts);
+                    string fw = string.IsNullOrWhiteSpace(ping.FwVersion) ? "unknown" : ping.FwVersion;
                     _main.ShowBanner("Daemon online",
-                        $"ps5_toastd v{ping.Version} responded in {ping.LatencyMs} ms (FW {DaemonFirmwareText}, interactive={ping.SupportsInteractive}).",
+                        $"ps5_toastd v{ping.Version} responded in {ping.LatencyMs} ms (FW {fw}, interactive={ping.SupportsInteractive}).",
                         ping.Conflicts.Count > 0 ? InfoBarSeverity.Warning : InfoBarSeverity.Success);
-                }
-                else
+                });
+            }
+            else
+            {
+                string diag = string.IsNullOrWhiteSpace(ping.Diagnostic) ? ping.RawMessage : ping.Diagnostic;
+                await _main.EnqueueAsync(() =>
                 {
+                    HasDaemonTelemetry = false;
+                    HasDaemonConflicts = false;
+                    DaemonState = ping.TcpConnected ? DaemonBadgeState.GenericListener : DaemonBadgeState.Offline;
+                    DaemonBadgeText = ping.TcpConnected ? "No ELF · Generic" : "Offline";
+                    ActiveElfHeadline = ping.TcpConnected
+                        ? $"TCP :{notifyPort} open — not ps5_toastd.elf"
+                        : "ps5_toastd.elf not responding";
+                    ActiveElfSubline = $"Ping {host}:{notifyPort} failed ({ping.LatencyMs} ms): {diag}";
+                    ToasterState = ToasterState.Burnt;
+                    ToasterStatusChip = "Burnt · Ping Failed";
+                    _main.Log($"PING FAIL {host}:{notifyPort} ({ping.LatencyMs} ms, tcp={ping.TcpConnected}): {diag}");
                     _main.ShowBanner("Daemon unreachable",
-                        $"No ps5_toastd ping response on {_main.SelectedHost}:{_main.TcpNotifyPort}.",
+                        $"No ps5_toastd ping response on {host}:{notifyPort} ({diag}).",
                         InfoBarSeverity.Warning);
-                }
-            });
+                }).ConfigureAwait(false);
+                await _main.ProbeAsync().ConfigureAwait(false);
+            }
+        }
+        catch (Exception ex)
+        {
+            await _main.EnqueueAsync(() =>
+            {
+                ToasterState = ToasterState.Burnt;
+                ToasterStatusChip = "Burnt · Ping Error";
+                _main.Log($"PING EXCEPTION — {ex.Message}");
+                _main.ShowBanner("Ping error", ex.Message, InfoBarSeverity.Error);
+            }).ConfigureAwait(false);
         }
         finally
         {
-            _main.Enqueue(() => IsBusy = false);
+            await _main.EnqueueAsync(() =>
+            {
+                IsBusy = false;
+                BusyStatusText = string.Empty;
+            }).ConfigureAwait(false);
         }
     }
 
@@ -257,22 +617,58 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     public async Task StopDaemonAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
+        string host = string.Empty;
+        int notifyPort = 6969;
+        await _main.EnqueueAsync(() =>
+        {
+            host = _main.SelectedHost;
+            notifyPort = _main.TcpNotifyPort;
+            IsBusy = true;
+            BusyStatusText = $"Stopping daemon on {host}:{notifyPort}...";
+            ToasterState = ToasterState.Cooking;
+            ToasterStatusChip = "Stopping daemon...";
+        }).ConfigureAwait(false);
+
         try
         {
-            ToastResult res = await Ps5ToastDaemonClient.StopDaemonAsync(_main.SelectedHost, _main.TcpNotifyPort).ConfigureAwait(false);
-            _main.Enqueue(() =>
+            ToastResult res = await Ps5ToastDaemonClient.StopDaemonAsync(host, notifyPort).ConfigureAwait(false);
+            await _main.EnqueueAsync(() =>
             {
+                if (res.Ok)
+                {
+                    ToasterState = ToasterState.Sleeping;
+                    ToasterStatusChip = "Sleeping · Daemon Stopped";
+                }
+                else
+                {
+                    ToasterState = ToasterState.Burnt;
+                    ToasterStatusChip = "Burnt · Stop Failed";
+                }
+                _main.Log(res.Ok ? $"STOP OK {host}:{notifyPort}" : $"STOP FAIL {host}:{notifyPort} — {res.Err}");
                 _main.ShowBanner(
                     res.Ok ? "Daemon stopped" : "Stop failed",
                     res.Ok ? "ps5_toastd exited cleanly." : res.Err,
                     res.Ok ? InfoBarSeverity.Informational : InfoBarSeverity.Warning);
-            });
+            }).ConfigureAwait(false);
             await _main.ProbeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            await _main.EnqueueAsync(() =>
+            {
+                ToasterState = ToasterState.Burnt;
+                ToasterStatusChip = "Burnt · Stop Error";
+                _main.Log($"STOP EXCEPTION — {ex.Message}");
+                _main.ShowBanner("Stop failed", ex.Message, InfoBarSeverity.Error);
+            }).ConfigureAwait(false);
         }
         finally
         {
-            _main.Enqueue(() => IsBusy = false);
+            await _main.EnqueueAsync(() =>
+            {
+                IsBusy = false;
+                BusyStatusText = string.Empty;
+            }).ConfigureAwait(false);
         }
     }
 
@@ -280,15 +676,15 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
     public async Task ScanLanAsync()
     {
         if (IsScanning) return;
-        IsScanning = true;
-        var progress = new Progress<string>(msg => ScanStatusText = msg);
+        await _main.EnqueueAsync(() => IsScanning = true).ConfigureAwait(false);
+        var progress = new Progress<string>(msg => _main.Enqueue(() => ScanStatusText = msg));
         try
         {
             List<DiscoveredConsole> found = await Ps5LanDiscovery
                 .DiscoverAllAsync(_main.EngineUrl, _main.AllowLanEngine, _main.TcpNotifyPort, progress)
                 .ConfigureAwait(false);
 
-            _main.Enqueue(() =>
+            await _main.EnqueueAsync(() =>
             {
                 DiscoveredConsoles.Clear();
                 foreach (DiscoveredConsole dc in found)
@@ -299,15 +695,15 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
                 ScanStatusText = found.Count == 0
                     ? "No PS5 consoles responded on the LAN."
                     : $"Found {found.Count} console(s). Select one to target it.";
-            });
+            }).ConfigureAwait(false);
         }
         catch (Exception ex)
         {
-            _main.Enqueue(() => ScanStatusText = $"Scan error: {ex.Message}");
+            await _main.EnqueueAsync(() => ScanStatusText = $"Scan error: {ex.Message}").ConfigureAwait(false);
         }
         finally
         {
-            _main.Enqueue(() => IsScanning = false);
+            await _main.EnqueueAsync(() => IsScanning = false).ConfigureAwait(false);
         }
     }
 
@@ -318,33 +714,70 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
         _main.SelectConsole(item.Console.Host, item.Console.Name, "discovered");
     }
 
-    [RelayCommand]
-    public async Task SendTestOrbisAsync()
+    private async Task RunTestToastWithToasterAsync(Func<Task<ToastResult>> action)
     {
-        await _main.DispatchToastAsync(
-            "You have earned a trophy!",
-            $"PS5 Debug Toast V1.0.1 · Native cxml:// test ({_main.SelectedHost})",
-            "trophy",
-            PresetCatalog.UriTrophy);
+        await _main.EnqueueAsync(() =>
+        {
+            ToasterState = ToasterState.Cooking;
+            ToasterStatusChip = "Cooking · Sending toast...";
+        }).ConfigureAwait(false);
+
+        var cookSw = Stopwatch.StartNew();
+        try
+        {
+            ToastResult res = await action().ConfigureAwait(false);
+            if (cookSw.ElapsedMilliseconds < 400)
+            {
+                await Task.Delay((int)(400 - cookSw.ElapsedMilliseconds)).ConfigureAwait(false);
+            }
+            await _main.EnqueueAsync(() =>
+            {
+                if (res.Ok)
+                {
+                    ToasterState = ToasterState.Popped;
+                    ToasterPopNonce++;
+                    ToasterStatusChip = "Click! Toast Delivered";
+                }
+                else
+                {
+                    ToasterState = ToasterState.Burnt;
+                    ToasterStatusChip = "Burnt · Send Failed";
+                }
+            }).ConfigureAwait(false);
+        }
+        catch
+        {
+            await _main.EnqueueAsync(() =>
+            {
+                ToasterState = ToasterState.Burnt;
+                ToasterStatusChip = "Burnt · Send Error";
+            }).ConfigureAwait(false);
+            throw;
+        }
     }
 
     [RelayCommand]
-    public async Task SendTestNativeTrophyAsync()
-    {
-        await _main.DispatchToastAsync(
+    public Task SendTestOrbisAsync() =>
+        RunTestToastWithToasterAsync(() => _main.DispatchToastAsync(
+            "You have earned a trophy!",
+            $"PS5 Debug Toast V1.0.1 · Native cxml:// test ({_main.SelectedHost})",
+            "trophy",
+            PresetCatalog.UriTrophy));
+
+    [RelayCommand]
+    public Task SendTestNativeTrophyAsync() =>
+        RunTestToastWithToasterAsync(() => _main.DispatchToastAsync(
             "Touch Grass",
             "PS5 Debug Toast V1.0.1",
             "trophy",
             PresetCatalog.UriTrophy,
             isNativeTrophy: true,
             trophyGrade: "platinum",
-            trophyProgress: 100);
-    }
+            trophyProgress: 100));
 
     [RelayCommand]
-    public async Task SendTestInteractiveAsync()
-    {
-        await _main.DispatchToastAsync(
+    public Task SendTestInteractiveAsync() =>
+        RunTestToastWithToasterAsync(() => _main.DispatchToastAsync(
             "ps5_toastd Interactive Test",
             "Press button to open PS5 Debug Settings",
             "system",
@@ -353,8 +786,7 @@ public sealed partial class ConsoleHubViewModel : ObservableObject
             interactiveIcon: "system",
             interactiveIconType: "Predefined",
             actionName: "Open Debug Settings",
-            actionUrl: "pssettings:play?function=debug_settings");
-    }
+            actionUrl: "pssettings:play?function=debug_settings"));
 
     public void ExportElf(string path)
     {

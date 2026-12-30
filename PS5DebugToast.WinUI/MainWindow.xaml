@@ -61,37 +61,51 @@
                           MinWidth="168"
                           MaxWidth="220"
                           Height="30"
-                          PlaceholderText="PS5 IP (e.g. 192.0.2.10)"
+                          PlaceholderText="{x:Bind ViewModel.Loc.ConsoleIpPlaceholder, Mode=OneWay}"
                           Text="{x:Bind ViewModel.SelectedHost, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                           ItemsSource="{x:Bind ViewModel.SavedConsoles}"
                           DisplayMemberPath="Host"
                           VerticalAlignment="Center"
-                          KeyDown="HeaderConsoleBox_KeyDown" />
+                          KeyDown="HeaderConsoleBox_KeyDown"
+                          TextSubmitted="HeaderConsoleBox_TextSubmitted"
+                          SelectionChanged="HeaderConsoleBox_SelectionChanged"
+                          LostFocus="HeaderConsoleBox_LostFocus" />
 
-                <Border Padding="10,4"
+                <Button x:Name="HeaderStatusBtn"
+                        AutomationProperties.AutomationId="HeaderStatusBtn"
+                        AutomationProperties.Name="Open Console and Daemon status"
+                        Click="HeaderStatusBtn_Click"
+                        Padding="11,4"
+                        MinHeight="30"
                         CornerRadius="12"
-                        Background="{ThemeResource DeskSurfaceBrush}"
-                        BorderBrush="{ThemeResource DeskStrokeBrush}"
+                        Background="{x:Bind GetStatusPillBackground(ViewModel.ConnectionState), Mode=OneWay}"
+                        BorderBrush="{x:Bind GetStatusPillBorder(ViewModel.ConnectionState), Mode=OneWay}"
                         BorderThickness="1"
                         VerticalAlignment="Center"
                         ToolTipService.ToolTip="{x:Bind ViewModel.ConnectionDetailText, Mode=OneWay}">
                     <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center">
+                        <ProgressRing Width="12" Height="12"
+                                      IsActive="{x:Bind ViewModel.IsProbing, Mode=OneWay}"
+                                      Visibility="{x:Bind GetLogVisibility(ViewModel.IsProbing), Mode=OneWay}" />
                         <Ellipse Width="7" Height="7"
-                                 Fill="{x:Bind GetStatusDotBrush(ViewModel.IsDaemonOnline, ViewModel.IsNativeIconReady, ViewModel.IsBridgeOnlyFallback), Mode=OneWay}" />
+                                 Visibility="{x:Bind GetInvertedVisibility(ViewModel.IsProbing), Mode=OneWay}"
+                                 Fill="{x:Bind GetStatusDotBrush(ViewModel.ConnectionState), Mode=OneWay}" />
                         <TextBlock Text="{x:Bind ViewModel.ConnectionStatusText, Mode=OneWay}"
                                    Style="{StaticResource CaptionTextBlockStyle}"
                                    FontWeight="SemiBold"
+                                   Foreground="{x:Bind GetStatusTextBrush(ViewModel.ConnectionState), Mode=OneWay}"
                                    AutomationProperties.AutomationId="HeaderStatusText" />
                     </StackPanel>
-                </Border>
+                </Button>
 
                 <Button x:Name="HeaderProbeBtn"
                         AutomationProperties.AutomationId="HeaderProbeBtn"
                         AutomationProperties.Name="Re-probe PS5 connection"
                         Command="{x:Bind ViewModel.ProbeCommand}"
+                        IsEnabled="{x:Bind InvertBool(ViewModel.IsProbing), Mode=OneWay}"
                         Height="30"
                         Padding="10,0"
-                        ToolTipService.ToolTip="Probe PS5 ports and ps5_toastd daemon">
+                        ToolTipService.ToolTip="{x:Bind ViewModel.Loc.ProbeTooltip, Mode=OneWay}">
                     <FontIcon Glyph="&#xE72C;" FontSize="13" />
                 </Button>
             </StackPanel>
@@ -103,33 +117,33 @@
                         PaneDisplayMode="Left"
                         IsSettingsVisible="False"
                         IsBackButtonVisible="Collapsed"
-                        OpenPaneLength="212"
+                        OpenPaneLength="256"
                         CompactPaneLength="52"
                         SelectionChanged="NavView_SelectionChanged"
                         AutomationProperties.AutomationId="MainNavView">
             <NavigationView.MenuItems>
-                <NavigationViewItem Content="Preset Deck"
+                <NavigationViewItem Content="{x:Bind ViewModel.Loc.NavPresetDeck, Mode=OneWay}"
                                     Tag="0"
                                     AutomationProperties.AutomationId="NavPresetDeck">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE80A;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Toast Studio"
+                <NavigationViewItem Content="{x:Bind ViewModel.Loc.NavToastStudio, Mode=OneWay}"
                                     Tag="1"
                                     AutomationProperties.AutomationId="NavToastStudio">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE70F;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Sequence Director"
+                <NavigationViewItem Content="{x:Bind ViewModel.Loc.NavSequences, Mode=OneWay}"
                                     Tag="2"
                                     AutomationProperties.AutomationId="NavSequences">
                     <NavigationViewItem.Icon>
                         <FontIcon Glyph="&#xE8FD;" />
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
-                <NavigationViewItem Content="Console &amp; Daemon"
+                <NavigationViewItem Content="{x:Bind ViewModel.Loc.NavConsoleHub, Mode=OneWay}"
                                     Tag="3"
                                     AutomationProperties.AutomationId="NavConsoleHub">
                     <NavigationViewItem.Icon>
@@ -137,6 +151,16 @@
                     </NavigationViewItem.Icon>
                 </NavigationViewItem>
             </NavigationView.MenuItems>
+
+            <NavigationView.FooterMenuItems>
+                <NavigationViewItem Content="{x:Bind ViewModel.Loc.NavSettings, Mode=OneWay}"
+                                    Tag="4"
+                                    AutomationProperties.AutomationId="NavSettings">
+                    <NavigationViewItem.Icon>
+                        <FontIcon Glyph="&#xE713;" />
+                    </NavigationViewItem.Icon>
+                </NavigationViewItem>
+            </NavigationView.FooterMenuItems>
 
             <Grid RowDefinitions="Auto,*">
                 <InfoBar Grid.Row="0"
@@ -149,13 +173,20 @@
 
                 <Grid Grid.Row="1">
                     <views:PresetDeckPage x:Name="PresetPage"
+                                          FontSize="{x:Bind ViewModel.ContentFontSize, Mode=OneWay}"
                                           Visibility="Visible" />
                     <views:ToastStudioPage x:Name="StudioPage"
+                                           FontSize="{x:Bind ViewModel.ContentFontSize, Mode=OneWay}"
                                            Visibility="Collapsed" />
                     <views:SequenceDirectorPage x:Name="SequencePage"
+                                                FontSize="{x:Bind ViewModel.ContentFontSize, Mode=OneWay}"
                                                 Visibility="Collapsed" />
                     <views:ConsoleHubPage x:Name="HubPage"
+                                          FontSize="{x:Bind ViewModel.ContentFontSize, Mode=OneWay}"
                                           Visibility="Collapsed" />
+                    <views:SettingsPage x:Name="SettingsPage"
+                                        FontSize="{x:Bind ViewModel.ContentFontSize, Mode=OneWay}"
+                                        Visibility="Collapsed" />
                 </Grid>
             </Grid>
         </NavigationView>
@@ -170,10 +201,17 @@
                     Padding="16,8"
                     Height="150">
                 <Grid RowDefinitions="Auto,*" RowSpacing="6">
-                    <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Activity Log" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                        <TextBlock Text="{x:Bind ViewModel.Loc.ActivityLog, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                         <Button Grid.Column="1"
-                                Content="Clear"
+                                Content="{x:Bind ViewModel.Loc.CopyDiagnostics, Mode=OneWay}"
+                                Click="CopyDiagnostics_Click"
+                                Padding="10,2"
+                                MinHeight="24"
+                                FontSize="12"
+                                AutomationProperties.AutomationId="CopyDiagnosticsLogBtn" />
+                        <Button Grid.Column="2"
+                                Content="{x:Bind ViewModel.Loc.Clear, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.ClearLogCommand}"
                                 Padding="10,2"
                                 MinHeight="24"
@@ -211,7 +249,7 @@
                                Foreground="{ThemeResource TextFillColorTertiaryBrush}"
                                VerticalAlignment="Center" />
                     <Button Grid.Column="2"
-                            Content="Log"
+                            Content="{x:Bind ViewModel.LogButtonLabel, Mode=OneWay}"
                             Command="{x:Bind ViewModel.ToggleLogCommand}"
                             Background="Transparent"
                             BorderThickness="0"
@@ -233,6 +271,12 @@
             <KeyboardAccelerator Key="F7" Invoked="Hotkey_Invoked" />
             <KeyboardAccelerator Key="F8" Invoked="Hotkey_Invoked" />
             <KeyboardAccelerator Key="Escape" Invoked="Escape_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="L" Invoked="ToggleLog_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="Number1" Invoked="SwitchTab_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="Number2" Invoked="SwitchTab_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="Number3" Invoked="SwitchTab_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="Number4" Invoked="SwitchTab_Invoked" />
+            <KeyboardAccelerator Modifiers="Control" Key="Number5" Invoked="SwitchTab_Invoked" />
         </Grid.KeyboardAccelerators>
     </Grid>
 </Window>

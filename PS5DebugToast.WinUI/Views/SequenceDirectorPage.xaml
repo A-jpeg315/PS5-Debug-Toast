@@ -9,7 +9,7 @@
 
         <!-- Header -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12">
-            <TextBlock Text="Sequence Director"
+            <TextBlock Text="{x:Bind ViewModel.Loc.SequenceHeading, Mode=OneWay}"
                        Style="{StaticResource TitleTextBlockStyle}"
                        FontSize="22"
                        AutomationProperties.AutomationId="SequencesHeading" />
@@ -52,8 +52,8 @@
 
                     <ToggleSwitch Grid.Column="2"
                                   IsOn="{x:Bind ViewModel.LoopEnabled, Mode=TwoWay}"
-                                  OnContent="Loop"
-                                  OffContent="Once"
+                                  OnContent="{x:Bind ViewModel.Loc.Loop, Mode=OneWay}"
+                                  OffContent="{x:Bind ViewModel.Loc.Once, Mode=OneWay}"
                                   MinWidth="0"
                                   VerticalAlignment="Center"
                                   AutomationProperties.AutomationId="SequenceLoopToggle" />
@@ -65,7 +65,7 @@
                             AutomationProperties.AutomationId="SequencePlayBtn">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE768;" FontSize="12.5" />
-                            <TextBlock Text="Play" />
+                            <TextBlock Text="{x:Bind ViewModel.Loc.Play, Mode=OneWay}" />
                         </StackPanel>
                     </Button>
 
@@ -75,7 +75,7 @@
                             AutomationProperties.AutomationId="SequenceStopBtn">
                         <StackPanel Orientation="Horizontal" Spacing="6">
                             <FontIcon Glyph="&#xE71A;" FontSize="12.5" />
-                            <TextBlock Text="Stop" />
+                            <TextBlock Text="{x:Bind ViewModel.Loc.Stop, Mode=OneWay}" />
                         </StackPanel>
                     </Button>
                 </Grid>
@@ -95,9 +95,9 @@
             <Border Grid.Column="0" Style="{StaticResource DeskPanelBorderStyle}" Padding="16">
                 <Grid RowDefinitions="Auto,*" RowSpacing="10">
                     <Grid ColumnDefinitions="*,Auto">
-                        <TextBlock Text="Step timeline" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                        <TextBlock Text="{x:Bind ViewModel.Loc.StepTimeline, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                         <Button Grid.Column="1"
-                                Content="Add from Studio"
+                                Content="{x:Bind ViewModel.Loc.AddFromStudio, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.AppendStudioToastCommand}"
                                 Style="{StaticResource CompactChipButtonStyle}"
                                 AutomationProperties.AutomationId="AddStudioStepBtn" />
@@ -169,7 +169,7 @@
             <Border Grid.Column="1" Style="{StaticResource DeskPanelBorderStyle}" Padding="16">
                 <Grid RowDefinitions="Auto,*,Auto" RowSpacing="10">
                     <StackPanel Spacing="2">
-                        <TextBlock Text="Sequence script" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.Loc.SequenceScript, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <TextBlock Text="Format: Title | Subtitle | iconKey or cxml://... | delaySec (min 0.35)"
                                    Style="{StaticResource MonoCaptionTextStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
@@ -186,15 +186,15 @@
                              AutomationProperties.Name="Sequence script editor" />
 
                     <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                        <TextBox PlaceholderText="New sequence name..."
+                        <TextBox PlaceholderText="{x:Bind ViewModel.Loc.SequenceNamePlaceholder, Mode=OneWay}"
                                  Text="{x:Bind ViewModel.NewSequenceName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                  AutomationProperties.AutomationId="SequenceNameBox" />
                         <Button Grid.Column="1"
-                                Content="Save Copy"
+                                Content="{x:Bind ViewModel.Loc.SaveCopy, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.SaveCustomSequenceCommand}"
                                 AutomationProperties.AutomationId="SaveSequenceBtn" />
                         <Button Grid.Column="2"
-                                Content="Delete"
+                                Content="{x:Bind ViewModel.Loc.Delete, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.DeleteSelectedSequenceCommand}"
                                 IsEnabled="{x:Bind ViewModel.CanDeleteSelected, Mode=OneWay}" />
                     </Grid>

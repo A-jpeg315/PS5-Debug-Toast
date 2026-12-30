@@ -94,14 +94,19 @@ public sealed class ConsoleHealthReport
     public List<string> DaemonConflicts { get; set; } = [];
     public bool Elf9021Open { get; set; }
     public bool Elf9020Open { get; set; }
+    public bool ElfPrimaryOpen { get; set; }
     public bool Notify6969Open { get; set; }
     public bool PayloadMgr8084Open { get; set; }
     public bool FtpOpen { get; set; }
     public bool Ps5UploadOnline { get; set; }
     public string Ps5UploadVersion { get; set; } = string.Empty;
     public string RecommendedTransport { get; set; } = "Offline";
-    public bool SupportsNativeIcons => DaemonOnline || Elf9021Open || Elf9020Open;
+    public bool SupportsNativeIcons => DaemonOnline || ElfPrimaryOpen || Elf9021Open || Elf9020Open;
+    public bool AnyDirectServiceOpen => DaemonOnline || Notify6969Open || ElfPrimaryOpen || Elf9021Open || Elf9020Open;
     public string Summary { get; set; } = "Not probed yet";
+    public string HostValidationError { get; set; } = string.Empty;
+    public List<string> Diagnostics { get; set; } = [];
+    public DateTimeOffset ProbedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public List<ServiceProbeResult> Services { get; set; } = [];
 }
 
@@ -139,10 +144,42 @@ public static class Ps5LanDiscovery
 
     public static async Task<(bool Open, int LatencyMs)> ProbeTcpAsync(string host, int port, int timeoutMs, CancellationToken ct = default)
     {
+        (bool open, int latencyMs, _) = await ProbeTcpDetailedAsync(host, port, timeoutMs, ct).ConfigureAwait(false);
+        return (open, latencyMs);
+    }
+
+    public static async Task<(bool Open, int LatencyMs, string Diagnostic)> ProbeTcpDetailedAsync(string host, int port, int timeoutMs, CancellationToken ct = default)
+    {
         var sw = Stopwatch.StartNew();
-        bool open = await TcpPortOpenAsync(host, port, timeoutMs, ct).ConfigureAwait(false);
-        sw.Stop();
-        return (open, (int)sw.ElapsedMilliseconds);
+        try
+        {
+            using var timeoutCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeoutCts.CancelAfter(timeoutMs);
+            IPAddress targetIp = await SecurityGuard.ResolveHomeNetworkAddressAsync(host, timeoutCts.Token).ConfigureAwait(false);
+            using var client = new TcpClient(targetIp.AddressFamily);
+            await client.ConnectAsync(targetIp, port, timeoutCts.Token).ConfigureAwait(false);
+            sw.Stop();
+            return (client.Connected, (int)sw.ElapsedMilliseconds, client.Connected ? "Open" : "Not connected");
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (OperationCanceledException)
+        {
+            sw.Stop();
+            return (false, (int)sw.ElapsedMilliseconds, $"Timed out ({timeoutMs} ms)");
+        }
+        catch (SocketException ex)
+        {
+            sw.Stop();
+            return (false, (int)sw.ElapsedMilliseconds, ex.SocketErrorCode.ToString());
+        }
+        catch (Exception ex)
+        {
+            sw.Stop();
+            return (false, (int)sw.ElapsedMilliseconds, SecurityGuard.SanitizeText(ex.Message, 100));
+        }
     }
 
     public static async Task<ConsoleHealthReport> ProbeConsoleHealthAsync(
@@ -153,18 +190,68 @@ public static class Ps5LanDiscovery
         bool allowLanEngine,
         CancellationToken ct = default)
     {
-        var report = new ConsoleHealthReport { Host = host };
+        var report = new ConsoleHealthReport { Host = host?.Trim() ?? string.Empty, ProbedAtUtc = DateTimeOffset.UtcNow };
         int altPort = elfPort == 9020 ? 9021 : 9020;
+        string bridgePortText = "HTTP";
+        if (!string.IsNullOrWhiteSpace(engineUrl) && Uri.TryCreate(engineUrl, UriKind.Absolute, out Uri? bUri))
+        {
+            bridgePortText = $"{bUri.Scheme.ToUpperInvariant()} :{bUri.Port}";
+        }
 
-        Task<DiscoveredConsole?> ddpTask = ProbeDdpUnicastAsync(host, 650, ct);
-        Task<(bool Open, int LatencyMs)> notifyTask = ProbeTcpAsync(host, notifyPort, 450, ct);
-        Task<(bool Open, int LatencyMs)> elfPrimaryTask = ProbeTcpAsync(host, elfPort, 450, ct);
-        Task<(bool Open, int LatencyMs)> elfAltTask = ProbeTcpAsync(host, altPort, 400, ct);
-        Task<(bool Open, int LatencyMs)> pldTask = ProbeTcpAsync(host, 8084, 350, ct);
-        Task<(bool Open, int LatencyMs)> ftp2121Task = ProbeTcpAsync(host, 2121, 300, ct);
+        if (string.IsNullOrWhiteSpace(report.Host))
+        {
+            const string msg = "No PS5 IP configured.";
+            report.HostValidationError = msg;
+            report.RecommendedTransport = "Enter PS5 IP";
+            report.Summary = "Enter your PS5 IP in the top bar or click Scan LAN.";
+            report.Diagnostics.Add(msg);
+            report.Services.Add(new ServiceProbeResult("daemon", "ps5_toastd / Notify", $"TCP :{notifyPort}", false, 0, msg));
+            report.Services.Add(new ServiceProbeResult("elf_p", "ELF Loader (Primary)", $"TCP :{elfPort}", false, 0, msg));
+            report.Services.Add(new ServiceProbeResult("elf_a", "ELF Loader (Alt)", $"TCP :{altPort}", false, 0, msg));
+            report.Services.Add(new ServiceProbeResult("ddp", "PS5 DDP Discovery", "UDP :9302", false, 0, msg));
+            report.Services.Add(new ServiceProbeResult("pld", "Payload Manager", "TCP :8084", false, 0, msg));
+            report.Services.Add(new ServiceProbeResult("ftp", "PS5 FTP Server", "TCP :2121", false, 0, msg));
+            report.Services.Add(new ServiceProbeResult("bridge", "PS5Upload Bridge", bridgePortText, false, 0, "Not checked (no PS5 IP)"));
+            return report;
+        }
+
+        try
+        {
+            using var resolveCts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            resolveCts.CancelAfter(1200);
+            _ = await SecurityGuard.ResolveHomeNetworkAddressAsync(report.Host, resolveCts.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            string err = SecurityGuard.SanitizeText(ex.Message, 140);
+            report.HostValidationError = err;
+            report.RecommendedTransport = "Invalid Host";
+            report.Summary = err;
+            report.Diagnostics.Add($"Host validation failed for '{report.Host}': {err}");
+            report.Services.Add(new ServiceProbeResult("daemon", "ps5_toastd / Notify", $"TCP :{notifyPort}", false, 0, err));
+            report.Services.Add(new ServiceProbeResult("elf_p", "ELF Loader (Primary)", $"TCP :{elfPort}", false, 0, err));
+            report.Services.Add(new ServiceProbeResult("elf_a", "ELF Loader (Alt)", $"TCP :{altPort}", false, 0, err));
+            report.Services.Add(new ServiceProbeResult("ddp", "PS5 DDP Discovery", "UDP :9302", false, 0, err));
+            report.Services.Add(new ServiceProbeResult("pld", "Payload Manager", "TCP :8084", false, 0, err));
+            report.Services.Add(new ServiceProbeResult("ftp", "PS5 FTP Server", "TCP :2121", false, 0, err));
+            report.Services.Add(new ServiceProbeResult("bridge", "PS5Upload Bridge", bridgePortText, false, 0, "Skipped (invalid host)"));
+            return report;
+        }
+
+        // Single-round-trip daemon ping avoids opening a 0-byte dummy socket on :6969.
+        Task<DiscoveredConsole?> ddpTask = ProbeDdpUnicastAsync(report.Host, 800, ct);
+        Task<DaemonStatus> daemonPingTask = Ps5ToastDaemonClient.PingAsync(report.Host, notifyPort, 1200, ct);
+        Task<(bool Open, int LatencyMs, string Diagnostic)> elfPrimaryTask = ProbeTcpDetailedAsync(report.Host, elfPort, 900, ct);
+        Task<(bool Open, int LatencyMs, string Diagnostic)> elfAltTask = ProbeTcpDetailedAsync(report.Host, altPort, 750, ct);
+        Task<(bool Open, int LatencyMs, string Diagnostic)> pldTask = ProbeTcpDetailedAsync(report.Host, 8084, 600, ct);
+        Task<(bool Open, int LatencyMs, string Diagnostic)> ftp2121Task = ProbeTcpDetailedAsync(report.Host, 2121, 500, ct);
         Task<string?> bridgeTask = ProbeBridgeVersionAsync(engineUrl, allowLanEngine, ct);
 
-        await Task.WhenAll(ddpTask, notifyTask, elfPrimaryTask, elfAltTask, pldTask, ftp2121Task, bridgeTask).ConfigureAwait(false);
+        await Task.WhenAll(ddpTask, daemonPingTask, elfPrimaryTask, elfAltTask, pldTask, ftp2121Task, bridgeTask).ConfigureAwait(false);
 
         DiscoveredConsole? ddp = await ddpTask.ConfigureAwait(false);
         if (ddp != null)
@@ -173,60 +260,73 @@ public static class Ps5LanDiscovery
             report.PowerState = ddp.PowerState;
             report.ConsoleName = ddp.Name;
             report.SystemVersion = ddp.SystemVersion;
+            report.Diagnostics.Add($"DDP :9302 -> {ddp.PowerState} (FW {(string.IsNullOrEmpty(ddp.SystemVersion) ? "?" : ddp.SystemVersion)})");
+        }
+        else
+        {
+            report.Diagnostics.Add("DDP :9302 -> No reply");
         }
 
-        var notifyRes = await notifyTask.ConfigureAwait(false);
-        report.Notify6969Open = notifyRes.Open;
-        string notifyDetail = "Closed";
-        if (notifyRes.Open)
+        DaemonStatus ping = await daemonPingTask.ConfigureAwait(false);
+        report.Notify6969Open = ping.TcpConnected;
+        string notifyDetail;
+        if (ping.Online)
         {
-            DaemonStatus ping = await Ps5ToastDaemonClient.PingAsync(host, notifyPort, 800, ct).ConfigureAwait(false);
-            if (ping.Online)
+            report.DaemonOnline = true;
+            report.DaemonVersion = ping.Version;
+            report.DaemonInteractive = ping.SupportsInteractive;
+            report.DaemonFwVersion = ping.FwVersion;
+            report.DaemonPid = ping.Pid;
+            report.DaemonRestMode = ping.RestMode;
+            report.DaemonResumes = ping.Resumes;
+            report.DaemonKstuffLoaded = ping.KstuffLoaded;
+            report.DaemonKstuffResumeGate = ping.KstuffResumeGate;
+            report.DaemonShadowMountLoaded = ping.ShadowMountLoaded;
+            report.DaemonCompanions = [.. ping.Companions];
+            report.DaemonConflicts = [.. ping.Conflicts];
+            if (string.IsNullOrEmpty(report.SystemVersion) && !string.IsNullOrEmpty(ping.FwVersion) && ping.FwVersion != "unknown")
             {
-                report.DaemonOnline = true;
-                report.DaemonVersion = ping.Version;
-                report.DaemonInteractive = ping.SupportsInteractive;
-                report.DaemonFwVersion = ping.FwVersion;
-                report.DaemonPid = ping.Pid;
-                report.DaemonRestMode = ping.RestMode;
-                report.DaemonResumes = ping.Resumes;
-                report.DaemonKstuffLoaded = ping.KstuffLoaded;
-                report.DaemonKstuffResumeGate = ping.KstuffResumeGate;
-                report.DaemonShadowMountLoaded = ping.ShadowMountLoaded;
-                report.DaemonCompanions = [.. ping.Companions];
-                report.DaemonConflicts = [.. ping.Conflicts];
-                if (string.IsNullOrEmpty(report.SystemVersion) && !string.IsNullOrEmpty(ping.FwVersion) && ping.FwVersion != "unknown")
-                {
-                    report.SystemVersion = ping.FwVersion;
-                }
-                notifyDetail = ping.SupportsInteractive
-                    ? $"ps5_toastd v{ping.Version} · Native + Interactive"
-                    : $"ps5_toastd v{ping.Version} · Native icons";
-                if (!string.IsNullOrEmpty(ping.FwVersion) && ping.FwVersion != "unknown")
-                {
-                    notifyDetail += $" · FW {ping.FwVersion}";
-                }
-                if (ping.Conflicts.Count > 0)
-                {
-                    notifyDetail += $" · Conflicts: {string.Join(", ", ping.Conflicts)}";
-                }
+                report.SystemVersion = ping.FwVersion;
             }
-            else
+            notifyDetail = ping.SupportsInteractive
+                ? $"ps5_toastd v{ping.Version} · Native + Interactive"
+                : $"ps5_toastd v{ping.Version} · Native icons";
+            if (!string.IsNullOrEmpty(ping.FwVersion) && ping.FwVersion != "unknown")
             {
-                notifyDetail = "Generic TCP listener (stock text-only)";
+                notifyDetail += $" · FW {ping.FwVersion}";
             }
+            if (ping.Conflicts.Count > 0)
+            {
+                notifyDetail += $" · Conflicts: {string.Join(", ", ping.Conflicts)}";
+            }
+            report.Diagnostics.Add($"TCP :{notifyPort} -> ps5_toastd v{ping.Version} online ({ping.LatencyMs} ms, pid={ping.Pid})");
+        }
+        else if (ping.TcpConnected)
+        {
+            string reason = string.IsNullOrWhiteSpace(ping.Diagnostic) ? "No ping reply" : ping.Diagnostic;
+            notifyDetail = $"Generic TCP listener (not ps5_toastd: {reason})";
+            report.Diagnostics.Add($"TCP :{notifyPort} -> Open, non-daemon ({ping.LatencyMs} ms): {reason}");
+        }
+        else
+        {
+            notifyDetail = string.IsNullOrWhiteSpace(ping.Diagnostic) ? "Closed" : ping.Diagnostic;
+            report.Diagnostics.Add($"TCP :{notifyPort} -> Closed ({ping.LatencyMs} ms): {notifyDetail}");
         }
 
         var elfP = await elfPrimaryTask.ConfigureAwait(false);
         var elfA = await elfAltTask.ConfigureAwait(false);
+        report.ElfPrimaryOpen = elfP.Open;
         // Explicitly attribute by actual port number (handles custom elfPort like 9022 accurately)
         if (elfPort == 9021) report.Elf9021Open = elfP.Open;
         else if (elfPort == 9020) report.Elf9020Open = elfP.Open;
         if (altPort == 9021) report.Elf9021Open = elfA.Open;
         else if (altPort == 9020) report.Elf9020Open = elfA.Open;
+        report.Diagnostics.Add($"TCP :{elfPort} -> {(elfP.Open ? $"Open ({elfP.LatencyMs} ms)" : $"Closed ({elfP.Diagnostic})")}");
+        report.Diagnostics.Add($"TCP :{altPort} -> {(elfA.Open ? $"Open ({elfA.LatencyMs} ms)" : $"Closed ({elfA.Diagnostic})")}");
 
         var pldRes = await pldTask.ConfigureAwait(false);
         report.PayloadMgr8084Open = pldRes.Open;
+        report.Diagnostics.Add($"TCP :8084 -> {(pldRes.Open ? $"Open ({pldRes.LatencyMs} ms)" : $"Closed ({pldRes.Diagnostic})")}");
 
         var ftpRes = await ftp2121Task.ConfigureAwait(false);
         report.FtpOpen = ftpRes.Open;
@@ -236,20 +336,15 @@ public static class Ps5LanDiscovery
         {
             report.Ps5UploadOnline = true;
             report.Ps5UploadVersion = bridgeVer;
+            report.Diagnostics.Add($"Bridge {bridgePortText} -> Online v{bridgeVer}");
         }
 
-        string bridgePortText = "HTTP";
-        if (!string.IsNullOrWhiteSpace(engineUrl) && Uri.TryCreate(engineUrl, UriKind.Absolute, out Uri? bUri))
-        {
-            bridgePortText = $"{bUri.Scheme.ToUpperInvariant()} :{bUri.Port}";
-        }
-
-        report.Services.Add(new ServiceProbeResult("daemon", "ps5_toastd / Notify", $"TCP :{notifyPort}", report.Notify6969Open, notifyRes.LatencyMs, notifyDetail));
-        report.Services.Add(new ServiceProbeResult("elf_p", "ELF Loader (Primary)", $"TCP :{elfPort}", elfP.Open, elfP.LatencyMs, elfP.Open ? "Ready for deploy & one-shot cxml:// icons" : "Closed"));
-        report.Services.Add(new ServiceProbeResult("elf_a", "ELF Loader (Alt)", $"TCP :{altPort}", elfA.Open, elfA.LatencyMs, elfA.Open ? "Alternate loader ready" : "Closed"));
+        report.Services.Add(new ServiceProbeResult("daemon", "ps5_toastd / Notify", $"TCP :{notifyPort}", report.Notify6969Open, ping.LatencyMs, notifyDetail));
+        report.Services.Add(new ServiceProbeResult("elf_p", "ELF Loader (Primary)", $"TCP :{elfPort}", elfP.Open, elfP.LatencyMs, elfP.Open ? "Ready for deploy & one-shot cxml:// icons" : elfP.Diagnostic));
+        report.Services.Add(new ServiceProbeResult("elf_a", "ELF Loader (Alt)", $"TCP :{altPort}", elfA.Open, elfA.LatencyMs, elfA.Open ? "Alternate loader ready" : elfA.Diagnostic));
         report.Services.Add(new ServiceProbeResult("ddp", "PS5 DDP Discovery", "UDP :9302", ddp != null, 0, ddp != null ? $"{ddp.PowerState} · FW {(string.IsNullOrEmpty(ddp.SystemVersion) ? "?" : ddp.SystemVersion)}" : "No reply"));
-        report.Services.Add(new ServiceProbeResult("pld", "Payload Manager", "TCP :8084", report.PayloadMgr8084Open, pldRes.LatencyMs, report.PayloadMgr8084Open ? "Autoload storage available" : "Closed"));
-        report.Services.Add(new ServiceProbeResult("ftp", "PS5 FTP Server", "TCP :2121", report.FtpOpen, ftpRes.LatencyMs, report.FtpOpen ? "Icon upload ready" : "Closed"));
+        report.Services.Add(new ServiceProbeResult("pld", "Payload Manager", "TCP :8084", report.PayloadMgr8084Open, pldRes.LatencyMs, report.PayloadMgr8084Open ? "Autoload storage available" : pldRes.Diagnostic));
+        report.Services.Add(new ServiceProbeResult("ftp", "PS5 FTP Server", "TCP :2121", report.FtpOpen, ftpRes.LatencyMs, report.FtpOpen ? "Icon upload ready" : ftpRes.Diagnostic));
         report.Services.Add(new ServiceProbeResult("bridge", "PS5Upload Bridge", bridgePortText, report.Ps5UploadOnline, 0, report.Ps5UploadOnline ? $"v{report.Ps5UploadVersion} (text-only fallback)" : "Not running (optional)"));
 
         if (report.DaemonOnline)

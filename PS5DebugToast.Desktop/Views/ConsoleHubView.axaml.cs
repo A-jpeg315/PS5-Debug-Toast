@@ -9,6 +9,22 @@ public sealed partial class ConsoleHubView : UserControl
 {
     public ConsoleHubView() => InitializeComponent();
 
+    private async void CopyDiagnostics_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not DesktopMainViewModel vm) return;
+        TopLevel? top = TopLevel.GetTopLevel(this);
+        if (top?.Clipboard == null) return;
+        try
+        {
+            await top.Clipboard.SetTextAsync(vm.BuildDiagnosticReport());
+            vm.StatusBannerText = "Diagnostics copied to clipboard.";
+        }
+        catch (Exception ex)
+        {
+            vm.StatusBannerText = $"Copy failed: {ex.Message}";
+        }
+    }
+
     private async void ExportElf_Click(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not DesktopMainViewModel vm) return;

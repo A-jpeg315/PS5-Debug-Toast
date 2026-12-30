@@ -8,7 +8,7 @@
         <Grid Margin="24,18,24,24" ColumnDefinitions="1.05*,1.15*" ColumnSpacing="20">
             <!-- Left: Signature 16:9 PS5 TV Notification Stage + History -->
             <StackPanel Grid.Column="0" Spacing="14">
-                <TextBlock Text="Toast Studio" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                <TextBlock Text="{Binding Loc.ToastStudioHeading}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
 
                 <Border CornerRadius="12" Background="{StaticResource TvStageBackdropBrush}" BorderBrush="{StaticResource DeskStrokeStrongBrush}" BorderThickness="1" MinHeight="264" Padding="0">
                     <Grid>
@@ -71,7 +71,7 @@
 
                 <!-- Trophy tier quick fill -->
                 <StackPanel Spacing="6">
-                    <TextBlock Text="Trophy tier quick-fill" FontSize="12.5" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" />
+                    <TextBlock Text="{Binding Loc.TrophyQuickFill}" FontSize="12.5" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Classes="Chip" Content="Bronze" Foreground="{StaticResource TrophyBronzeBrush}" Command="{Binding ApplyTrophyTierCommand}" CommandParameter="Bronze" />
                         <Button Classes="Chip" Content="Silver" Foreground="{StaticResource TrophySilverBrush}" Command="{Binding ApplyTrophyTierCommand}" CommandParameter="Silver" />
@@ -84,10 +84,10 @@
                 <Border Classes="DeskPanel" Padding="14">
                     <StackPanel Spacing="8">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Recent deliveries" FontWeight="SemiBold" FontSize="13" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                            <Button Grid.Column="1" Classes="Chip" Content="Clear" Padding="8,2" IsVisible="{Binding HasHistory}" Command="{Binding ClearHistoryCommand}" />
+                            <TextBlock Text="{Binding Loc.RecentDeliveries}" FontWeight="SemiBold" FontSize="13" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                            <Button Grid.Column="1" Classes="Chip" Content="{Binding Loc.Clear}" Padding="8,2" IsVisible="{Binding HasHistory}" Command="{Binding ClearHistoryCommand}" />
                         </Grid>
-                        <TextBlock Text="Notifications you send appear here for one-click re-fire." FontSize="12" Foreground="{StaticResource TextSecondaryBrush}" IsVisible="{Binding !HasHistory}" />
+                        <TextBlock Text="{Binding Loc.RecentDeliveriesEmpty}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}" IsVisible="{Binding !HasHistory}" />
                         <ItemsControl ItemsSource="{Binding History}" IsVisible="{Binding HasHistory}">
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate x:DataType="core:SendHistoryEntry">
@@ -111,7 +111,7 @@
                 <StackPanel Spacing="12">
                     <StackPanel Spacing="4">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Title" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding Loc.TitleLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <TextBlock Grid.Column="1" Text="{Binding TitleCounter}" FontSize="11" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextTertiaryBrush}" />
                         </Grid>
                         <TextBox Text="{Binding StudioTitle, Mode=TwoWay}" MaxLength="120" Watermark="You have earned a trophy!" />
@@ -119,7 +119,7 @@
 
                     <StackPanel Spacing="4">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Subtitle" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                            <TextBlock Text="{Binding Loc.SubtitleLabel}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                             <TextBlock Grid.Column="1" Text="{Binding SubtitleCounter}" FontSize="11" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextTertiaryBrush}" />
                         </Grid>
                         <TextBox Text="{Binding StudioSubtitle, Mode=TwoWay}" MaxLength="240" AcceptsReturn="False" Watermark="Optional second line..." />
@@ -135,7 +135,7 @@
                     </WrapPanel>
 
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Native cxml:// icon" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
+                        <TextBlock Text="{Binding Loc.NotificationIcon}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
                         <ItemsControl ItemsSource="{Binding IconTiles}">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
@@ -153,13 +153,13 @@
                     </StackPanel>
 
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Delivery mode" FontSize="12" FontWeight="SemiBold" Foreground="{StaticResource TextSecondaryBrush}" />
-                        <Border Padding="4" CornerRadius="6" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1">
+                        <TextBlock Text="{Binding Loc.DeliveryMode}" FontSize="12" FontWeight="SemiBold" Foreground="{DynamicResource TextSecondaryBrush}" />
+                        <Border Padding="4" CornerRadius="6" Background="{DynamicResource DeskSurfaceAltBrush}" BorderBrush="{DynamicResource DeskStrokeBrush}" BorderThickness="1">
                             <StackPanel Orientation="Horizontal" Spacing="4">
-                                <Button Classes="Chip" Classes.Accent="{Binding IsDebugMode}" Content="Debug / Orbis" Command="{Binding SelectToastModeCommand}" CommandParameter="debug" />
-                                <Button Classes="Chip" Classes.Accent="{Binding IsNativeTrophyMode}" Content="Native Trophy" Command="{Binding SelectToastModeCommand}" CommandParameter="trophy" />
-                                <Button Classes="Chip" Classes.Accent="{Binding IsNativeTemplateMode}" Content="Native PS5 UI" Command="{Binding SelectToastModeCommand}" CommandParameter="native" />
-                                <Button Classes="Chip" Classes.Accent="{Binding IsInteractiveMode}" Content="Interactive Button" Command="{Binding SelectToastModeCommand}" CommandParameter="interactive" />
+                                <Button Classes="Chip" Classes.Accent="{Binding IsDebugMode}" Content="{Binding Loc.ModeDebug}" Command="{Binding SelectToastModeCommand}" CommandParameter="debug" />
+                                <Button Classes="Chip" Classes.Accent="{Binding IsNativeTrophyMode}" Content="{Binding Loc.ModeNativeTrophy}" Command="{Binding SelectToastModeCommand}" CommandParameter="trophy" />
+                                <Button Classes="Chip" Classes.Accent="{Binding IsNativeTemplateMode}" Content="{Binding Loc.ModeNativeUi}" Command="{Binding SelectToastModeCommand}" CommandParameter="native" />
+                                <Button Classes="Chip" Classes.Accent="{Binding IsInteractiveMode}" Content="{Binding Loc.ModeInteractive}" Command="{Binding SelectToastModeCommand}" CommandParameter="interactive" />
                             </StackPanel>
                         </Border>
                     </StackPanel>
@@ -247,12 +247,12 @@
                         <Button Classes="Accent" Command="{Binding SendStudioCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <Path Data="{StaticResource IconSend}" Stroke="White" StrokeThickness="1.8" Width="13" Height="13" Stretch="Uniform" />
-                                <TextBlock Text="Send to PS5" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Loc.SendToPs5}" VerticalAlignment="Center" />
                             </StackPanel>
                         </Button>
-                        <Button Classes="Chip" Content="Save preset" Command="{Binding SaveStudioAsPresetCommand}" />
-                        <Button Classes="Chip" Content="Update preset" IsVisible="{Binding IsEditingCustom}" Command="{Binding UpdatePresetCommand}" />
-                        <Button Classes="Chip" Content="Clear" Command="{Binding ClearStudioCommand}" />
+                        <Button Classes="Chip" Content="{Binding Loc.SavePreset}" Command="{Binding SaveStudioAsPresetCommand}" />
+                        <Button Classes="Chip" Content="{Binding Loc.UpdatePreset}" IsVisible="{Binding IsEditingCustom}" Command="{Binding UpdatePresetCommand}" />
+                        <Button Classes="Chip" Content="{Binding Loc.Clear}" Command="{Binding ClearStudioCommand}" />
                     </StackPanel>
                 </StackPanel>
             </Border>

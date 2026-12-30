@@ -6,25 +6,25 @@
     <Grid RowDefinitions="Auto,Auto,Auto,*" Margin="24,18,24,18" RowSpacing="12">
         <Grid ColumnDefinitions="*,220,Auto,Auto,Auto,Auto,Auto" ColumnSpacing="8">
             <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
-                <TextBlock Text="Preset Deck" FontSize="22" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" VerticalAlignment="Center" />
-                <Border Padding="7,2" CornerRadius="10" Background="{StaticResource DeskSurfaceAltBrush}" BorderBrush="{StaticResource DeskStrokeBrush}" BorderThickness="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding PresetCountLabel}" FontSize="11" FontFamily="{StaticResource MonoFontFamily}" Foreground="{StaticResource TextSecondaryBrush}" />
+                <TextBlock Text="{Binding Loc.PresetDeckHeading}" FontSize="22" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" VerticalAlignment="Center" />
+                <Border Padding="7,2" CornerRadius="10" Background="{DynamicResource DeskSurfaceAltBrush}" BorderBrush="{DynamicResource DeskStrokeBrush}" BorderThickness="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding PresetCountLabel}" FontSize="11" FontFamily="{StaticResource MonoFontFamily}" Foreground="{DynamicResource TextSecondaryBrush}" />
                 </Border>
             </StackPanel>
-            <TextBox Grid.Column="1" Watermark="Filter presets..." Text="{Binding SearchText, Mode=TwoWay}" VerticalAlignment="Center" Height="30" />
-            <CheckBox Grid.Column="2" Content="Click sends" IsChecked="{Binding ClickToSend, Mode=TwoWay}" VerticalAlignment="Center" />
-            <CheckBox Grid.Column="3" Content="Native PS5 UI" IsChecked="{Binding UseNativeTrophyForPresets, Mode=TwoWay}" VerticalAlignment="Center" />
+            <TextBox Grid.Column="1" Watermark="{Binding Loc.FilterPresetsPlaceholder}" Text="{Binding SearchText, Mode=TwoWay}" VerticalAlignment="Center" Height="30" />
+            <CheckBox Grid.Column="2" Content="{Binding Loc.ClickSends}" IsChecked="{Binding ClickToSend, Mode=TwoWay}" VerticalAlignment="Center" />
+            <CheckBox Grid.Column="3" Content="{Binding Loc.NativePs5Ui}" IsChecked="{Binding UseNativeTrophyForPresets, Mode=TwoWay}" VerticalAlignment="Center" />
             <Button Grid.Column="4" Classes="Chip" Height="30" Command="{Binding FireRandomPresetCommand}" VerticalAlignment="Center" ToolTip.Tip="Send a random preset">
                 <StackPanel Orientation="Horizontal" Spacing="5">
-                    <Path Data="{StaticResource IconShuffle}" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" />
-                    <TextBlock Text="Random" FontSize="12" VerticalAlignment="Center" />
+                    <Path Data="{StaticResource IconShuffle}" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" />
+                    <TextBlock Text="{Binding Loc.Random}" FontSize="12" VerticalAlignment="Center" />
                 </StackPanel>
             </Button>
             <Button Grid.Column="5" Classes="Chip" Width="30" Height="30" Padding="0" Click="ImportBtn_Click" VerticalAlignment="Center" ToolTip.Tip="Import custom presets JSON">
-                <Path Data="{StaticResource IconDownload}" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Path Data="{StaticResource IconDownload}" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Button>
             <Button Grid.Column="6" Classes="Chip" Width="30" Height="30" Padding="0" Click="ExportBtn_Click" VerticalAlignment="Center" ToolTip.Tip="Export custom presets JSON">
-                <Path Data="{StaticResource IconUpload}" Stroke="{StaticResource TextPrimaryBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                <Path Data="{StaticResource IconUpload}" Stroke="{DynamicResource TextPrimaryBrush}" StrokeThickness="1.7" Width="13" Height="13" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
             </Button>
         </Grid>
 
@@ -44,7 +44,7 @@
             </ItemsControl.ItemTemplate>
         </ItemsControl>
 
-        <Border Grid.Row="2" Height="1" Background="{StaticResource DeskDividerBrush}" />
+        <Border Grid.Row="2" Height="1" Background="{DynamicResource DeskDividerBrush}" />
 
         <ScrollViewer Grid.Row="3" IsVisible="{Binding !IsPresetsEmpty}">
             <ItemsControl ItemsSource="{Binding VisiblePresets}">
@@ -62,11 +62,11 @@
                                         <Path Data="{Binding IconGeometry}" Stroke="{Binding AccentBrush}" StrokeThickness="1.8" Width="16" Height="16" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Border>
                                     <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
-                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{StaticResource TextPrimaryBrush}" />
-                                        <TextBlock Text="{Binding Subtitle}" FontSize="11.5" TextTrimming="CharacterEllipsis" MaxLines="2" Foreground="{StaticResource TextSecondaryBrush}" />
+                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis" Foreground="{DynamicResource TextPrimaryBrush}" />
+                                        <TextBlock Text="{Binding Subtitle}" FontSize="11.5" TextTrimming="CharacterEllipsis" MaxLines="2" Foreground="{DynamicResource TextSecondaryBrush}" />
                                     </StackPanel>
-                                    <Border Grid.Column="2" IsVisible="{Binding HasHotkey}" Padding="5,1" CornerRadius="3" Background="#FF0E1420" BorderBrush="#2EFFFFFF" BorderThickness="1,1,1,2" VerticalAlignment="Top">
-                                        <TextBlock Text="{Binding HotkeyLabel}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" Foreground="{StaticResource TextSecondaryBrush}" />
+                                    <Border Grid.Column="2" IsVisible="{Binding HasHotkey}" Padding="5,1" CornerRadius="3" Background="{DynamicResource KeycapBgBrush}" BorderBrush="{DynamicResource DeskStrokeStrongBrush}" BorderThickness="1,1,1,2" VerticalAlignment="Top">
+                                        <TextBlock Text="{Binding HotkeyLabel}" FontFamily="{StaticResource MonoFontFamily}" FontSize="10" Foreground="{DynamicResource TextSecondaryBrush}" />
                                     </Border>
                                 </Grid>
                                 <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto,Auto,Auto" ColumnSpacing="5">
@@ -77,7 +77,7 @@
                                     </Button>
                                     <Button Grid.Column="2" Classes="Chip" Width="26" Height="26" Padding="0" ToolTip.Tip="Edit in Toast Studio"
                                             Command="{Binding $parent[UserControl].((vm:DesktopMainViewModel)DataContext).EditPresetCommand}" CommandParameter="{Binding}">
-                                        <Path Data="{StaticResource IconEdit}" Stroke="{StaticResource TextSecondaryBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <Path Data="{StaticResource IconEdit}" Stroke="{DynamicResource TextSecondaryBrush}" StrokeThickness="1.7" Width="12" Height="12" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Button>
                                     <Button Grid.Column="3" Classes="Chip" Width="26" Height="26" Padding="0" IsVisible="{Binding IsCustom}" ToolTip.Tip="Delete custom preset"
                                             Command="{Binding $parent[UserControl].((vm:DesktopMainViewModel)DataContext).DeletePresetCommand}" CommandParameter="{Binding}">
@@ -100,10 +100,10 @@
 
         <!-- Empty State -->
         <StackPanel Grid.Row="3" IsVisible="{Binding IsPresetsEmpty}" HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="10">
-            <Path Data="{StaticResource IconSearch}" Stroke="{StaticResource TextTertiaryBrush}" StrokeThickness="1.7" Width="28" Height="28" Stretch="Uniform" HorizontalAlignment="Center" />
-            <TextBlock Text="{Binding EmptyTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{StaticResource TextPrimaryBrush}" HorizontalAlignment="Center" />
-            <TextBlock Text="{Binding EmptyMessage}" FontSize="12.5" Foreground="{StaticResource TextSecondaryBrush}" HorizontalAlignment="Center" />
-            <Button Classes="Chip" Content="Show all presets" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Center" Margin="0,4,0,0" />
+            <Path Data="{StaticResource IconSearch}" Stroke="{DynamicResource TextTertiaryBrush}" StrokeThickness="1.7" Width="28" Height="28" Stretch="Uniform" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding EmptyTitle}" FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimaryBrush}" HorizontalAlignment="Center" />
+            <TextBlock Text="{Binding EmptyMessage}" FontSize="12.5" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center" />
+            <Button Classes="Chip" Content="{Binding Loc.ShowAllPresets}" Command="{Binding ClearFiltersCommand}" HorizontalAlignment="Center" Margin="0,4,0,0" />
         </StackPanel>
     </Grid>
 </UserControl>

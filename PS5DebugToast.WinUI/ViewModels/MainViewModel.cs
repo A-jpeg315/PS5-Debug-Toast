@@ -1,9 +1,12 @@
 using System.Collections.ObjectModel;
+using System.Globalization;
+using System.Text;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.UI.Dispatching;
 using Microsoft.UI.Xaml.Controls;
 using PS5DebugToast.Core;
+using PS5DebugToast.WinUI.Services;
 
 namespace PS5DebugToast.WinUI.ViewModels;
 
@@ -11,13 +14,18 @@ public sealed partial class MainViewModel : ObservableObject
 {
     private readonly DispatcherQueue _dispatcher;
     private readonly List<string> _logLines = [];
+    private readonly Lock _logLock = new();
+    private CancellationTokenSource? _probeCts;
+    private long _probeGeneration;
     private const int MaxLogLines = 200;
 
+    public LocService Loc { get; } = new();
     public AppSettings Settings { get; }
     public PresetDeckViewModel PresetDeck { get; }
     public ToastStudioViewModel Studio { get; }
     public SequenceDirectorViewModel Sequences { get; }
     public ConsoleHubViewModel Hub { get; }
+    public SettingsViewModel SettingsVm { get; }
 
     public ObservableCollection<SavedConsoleEntry> SavedConsoles { get; } = [];
     public ObservableCollection<TransportOptionVm> TransportOptions { get; } =
@@ -56,7 +64,16 @@ public sealed partial class MainViewModel : ObservableObject
     public partial string ConnectionDetailText { get; set; } = "Checking PS5 services";
 
     [ObservableProperty]
-    public partial bool IsNativeIconReady { get; set; } = true;
+    public partial ConsoleConnectionState ConnectionState { get; set; } = ConsoleConnectionState.NoHost;
+
+    [ObservableProperty]
+    public partial string ActiveElfStatusText { get; set; } = "Not checked yet";
+
+    [ObservableProperty]
+    public partial string LastProbedText { get; set; } = "Not checked yet";
+
+    [ObservableProperty]
+    public partial bool IsNativeIconReady { get; set; }
 
     [ObservableProperty]
     public partial bool IsDaemonOnline { get; set; }
@@ -86,6 +103,26 @@ public sealed partial class MainViewModel : ObservableObject
     public partial string LogText { get; set; } = string.Empty;
 
     [ObservableProperty]
+    public partial int LogCount { get; set; }
+
+    [ObservableProperty]
+    public partial bool ReduceMotion { get; set; }
+
+    [ObservableProperty]
+    public partial double ContentFontSize { get; set; } = 14.0;
+
+    [ObservableProperty]
+    public partial bool HighContrastFocus { get; set; }
+
+    [ObservableProperty]
+    public partial bool ShowKeyboardHints { get; set; } = true;
+
+    public string LogButtonLabel => LogCount > 0 ? Loc.Format("LogWithCount", LogCount) : Loc["Log"];
+
+    public event Action<string>? ThemeChanged;
+    public event Action<bool>? HighContrastFocusChanged;
+
+    [ObservableProperty]
     public partial string FooterStatus { get; set; } = "Ready";
 
     [ObservableProperty]
@@ -97,9 +134,9 @@ public sealed partial class MainViewModel : ObservableObject
     public ConsoleHealthReport? LastHealth { get; private set; }
 
     public string TransportFidelityBadge =>
-        IsDaemonOnline ? $"Daemon :{TcpNotifyPort} · Native + Interactive"
+        IsDaemonOnline ? $"Connected · ELF :{TcpNotifyPort} (Native + Interactive)"
         : IsBridgeOnlyFallback ? "PS5Upload · Text-Only Fallback"
-        : IsNativeIconReady ? $"ELF :{ElfLoaderPort} · Native Icons"
+        : IsNativeIconReady ? $"ELF Loader :{ElfLoaderPort} · Native Icons"
         : "Offline · Check PS5";
 
     public event Action<int>? NavigationRequested;
@@ -108,6 +145,12 @@ public sealed partial class MainViewModel : ObservableObject
     {
         Settings = settings;
         _dispatcher = dispatcher;
+        Loc.SetLanguage(settings.Language, notifyEvenIfSame: true);
+
+        ReduceMotion = settings.ReduceMotion;
+        ContentFontSize = 14.0 * (settings.TextScalePercent is 100 or 115 or 130 ? settings.TextScalePercent : 100) / 100.0;
+        HighContrastFocus = settings.HighContrastFocus;
+        ShowKeyboardHints = settings.ShowKeyboardHints;
 
         SelectedHost = settings.SelectedConsoleHost;
         SelectedConsoleName = settings.SelectedConsoleName;
@@ -126,11 +169,41 @@ public sealed partial class MainViewModel : ObservableObject
         Studio = new ToastStudioViewModel(this);
         Sequences = new SequenceDirectorViewModel(this);
         Hub = new ConsoleHubViewModel(this);
+        SettingsVm = new SettingsViewModel(this);
+
+        FooterStatus = Loc["Ready"];
+        ConnectionStatusText = Loc["StatusOffline"];
+        Loc.LanguageChanged += _ => RefreshLocalizedDynamicStrings();
 
         TransportMode = settings.TransportMode;
         FooterTransportBadge = ToastRouter.ModeDisplayName(TransportMode);
         PayloadFileInfo? daemonElf = PayloadLocator.TryLoadDaemonElf();
         Log($"PS5 Debug Toast V1.0.1 initialized · Sidecar ps5_toastd.elf ({daemonElf?.SizeFormatted ?? "missing"})");
+    }
+
+    public void ApplyThemeMode(string mode) => ThemeChanged?.Invoke(mode);
+
+    public void ApplyHighContrastFocus(bool enabled)
+    {
+        HighContrastFocus = enabled;
+        HighContrastFocusChanged?.Invoke(enabled);
+    }
+
+    public void RefreshLocalizedDynamicStrings()
+    {
+        OnPropertyChanged(nameof(LogButtonLabel));
+        ConnectionStatusText = ConnectionState switch
+        {
+            ConsoleConnectionState.DaemonActive => Loc.Format("StatusConnectedElf", LastHealth?.DaemonVersion is { Length: > 0 } dv ? dv : "?"),
+            ConsoleConnectionState.GenericListener => Loc.Format("StatusConnectedNotify", TcpNotifyPort),
+            ConsoleConnectionState.ElfLoaderReady => Loc["StatusPs5OnlineNoElf"],
+            ConsoleConnectionState.BridgeOnly => Loc["StatusBridgeOnly"],
+            ConsoleConnectionState.NoHost => Loc["StatusEnterIp"],
+            ConsoleConnectionState.Probing => Loc["StatusProbing"],
+            ConsoleConnectionState.Error => LastHealth?.HostValidationError.Length > 0 ? Loc["StatusInvalidIp"] : Loc["StatusProbeError"],
+            _ => Loc["StatusOffline"]
+        };
+        Hub.RefreshLocalizedLabels();
     }
 
     partial void OnSelectedHostChanged(string value)
@@ -188,6 +261,16 @@ public sealed partial class MainViewModel : ObservableObject
         NavigationRequested?.Invoke(index);
     }
 
+    public void ApplyIdleNoProbeState()
+    {
+        ConnectionState = string.IsNullOrWhiteSpace(SelectedHost) ? ConsoleConnectionState.NoHost : ConsoleConnectionState.Offline;
+        ConnectionStatusText = string.IsNullOrWhiteSpace(SelectedHost) ? Loc["StatusEnterIp"] : Loc["StatusOffline"];
+        ConnectionDetailText = "Auto-probe disabled in Settings. Click Re-Probe when ready.";
+        ActiveElfStatusText = "Not probed yet";
+        FooterStatus = Loc["Ready"];
+        Hub.ApplyIdleSkippedProbeState();
+    }
+
     public void SelectConsole(string host, string? name = null, string source = "manual")
     {
         if (!SecurityGuard.ValidateConsoleHost(host, out string clean, out string err))
@@ -228,10 +311,82 @@ public sealed partial class MainViewModel : ObservableObject
         });
     }
 
+    partial void OnLogCountChanged(int value) => OnPropertyChanged(nameof(LogButtonLabel));
+
+    public void CommitHostAndProbe(string? rawHost, bool forceProbe = false)
+    {
+        string trimmed = (rawHost ?? string.Empty).Trim();
+        string previous = (SelectedHost ?? string.Empty).Trim();
+        bool changed = !string.Equals(trimmed, previous, StringComparison.OrdinalIgnoreCase);
+
+        if (string.IsNullOrEmpty(trimmed))
+        {
+            if (changed)
+            {
+                SelectedHost = string.Empty;
+            }
+            if (changed || forceProbe)
+            {
+                _ = ProbeAsync();
+            }
+            return;
+        }
+
+        if (!SecurityGuard.ValidateConsoleHost(trimmed, out string clean, out string err))
+        {
+            if (changed || forceProbe)
+            {
+                ShowBanner("Invalid console address", err, InfoBarSeverity.Warning);
+                Log($"HOST INVALID '{trimmed}': {err}");
+            }
+            return;
+        }
+
+        if (changed)
+        {
+            SelectedHost = clean;
+            EnsureConsoleInSaved(clean, SelectedConsoleName, "manual");
+            SettingsStore.SaveSettings(Settings);
+        }
+
+        if (changed || forceProbe || ConnectionState is ConsoleConnectionState.NoHost or ConsoleConnectionState.Offline or ConsoleConnectionState.Error)
+        {
+            _ = ProbeAsync();
+        }
+    }
+
     public void Enqueue(Action action)
     {
         if (_dispatcher.HasThreadAccess) action();
         else _dispatcher.TryEnqueue(() => action());
+    }
+
+    public Task EnqueueAsync(Action action)
+    {
+        if (_dispatcher.HasThreadAccess)
+        {
+            action();
+            return Task.CompletedTask;
+        }
+
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        bool enqueued = _dispatcher.TryEnqueue(() =>
+        {
+            try
+            {
+                action();
+                tcs.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                tcs.TrySetException(ex);
+            }
+        });
+        if (!enqueued)
+        {
+            tcs.TrySetResult();
+        }
+        return tcs.Task;
     }
 
     public void Log(string message)
@@ -239,12 +394,16 @@ public sealed partial class MainViewModel : ObservableObject
         string line = $"[{DateTime.Now:HH:mm:ss}] {message}";
         Enqueue(() =>
         {
-            _logLines.Add(line);
-            if (_logLines.Count > MaxLogLines)
+            lock (_logLock)
             {
-                _logLines.RemoveAt(0);
+                _logLines.Add(line);
+                if (_logLines.Count > MaxLogLines)
+                {
+                    _logLines.RemoveAt(0);
+                }
+                LogCount = _logLines.Count;
+                LogText = string.Join(Environment.NewLine, _logLines);
             }
-            LogText = string.Join(Environment.NewLine, _logLines);
         });
     }
 
@@ -265,31 +424,155 @@ public sealed partial class MainViewModel : ObservableObject
     [RelayCommand]
     public void ClearLog()
     {
-        _logLines.Clear();
-        LogText = string.Empty;
+        Enqueue(() =>
+        {
+            lock (_logLock)
+            {
+                _logLines.Clear();
+                LogCount = 0;
+                LogText = string.Empty;
+            }
+        });
+    }
+
+    public void ApplyVerifiedDaemon(DaemonStatus daemon, string sourceNote)
+    {
+        Enqueue(() =>
+        {
+            string ver = string.IsNullOrWhiteSpace(daemon.Version) ? "?" : daemon.Version;
+            string nowText = $"Checked {DateTime.Now:HH:mm:ss}";
+
+            IsDaemonOnline = true;
+            IsNativeIconReady = true;
+            IsBridgeOnlyFallback = false;
+            ConnectionState = ConsoleConnectionState.DaemonActive;
+            ConnectionStatusText = $"Connected · ELF v{ver}";
+            ActiveElfStatusText = $"ps5_toastd.elf ACTIVE (v{ver} · :{TcpNotifyPort})";
+            ConnectionDetailText = daemon.SupportsInteractive
+                ? $"ps5_toastd v{ver} online on :{TcpNotifyPort} · Native icons + Interactive buttons ({daemon.LatencyMs} ms)"
+                : $"ps5_toastd v{ver} online on :{TcpNotifyPort} · Native icons ({daemon.LatencyMs} ms)";
+            LastProbedText = nowText;
+            FooterStatus = ConnectionDetailText;
+            OnPropertyChanged(nameof(TransportFidelityBadge));
+
+            Hub.ApplyDaemonPing(daemon, nowText);
+            Studio.RefreshPreviewFidelity();
+            Log($"DAEMON ACTIVE ({sourceNote}) {SelectedHost}:{TcpNotifyPort} -> v{ver} ({daemon.LatencyMs} ms, fw={(string.IsNullOrEmpty(daemon.FwVersion) ? "unknown" : daemon.FwVersion)}, pid={daemon.Pid})");
+        });
+    }
+
+    public string BuildDiagnosticReport()
+    {
+        PayloadFileInfo? elf = PayloadLocator.TryLoadDaemonElf();
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        sb.AppendLine("=== PS5 Debug Toast Diagnostics ===");
+        sb.AppendLine(inv, $"Captured: {DateTimeOffset.Now:O}");
+        sb.AppendLine("App Version: V1.0.1 (WinUI 3)");
+        sb.AppendLine(inv, $"Target Host: {(string.IsNullOrWhiteSpace(SelectedHost) ? "(empty)" : SelectedHost)}");
+        sb.AppendLine(inv, $"Console Name: {(string.IsNullOrWhiteSpace(SelectedConsoleName) ? "(unknown)" : SelectedConsoleName)}");
+        sb.AppendLine(inv, $"Transport Mode: {TransportMode} | ELF Port: {ElfLoaderPort} | Notify/Daemon Port: {TcpNotifyPort}");
+        sb.AppendLine(inv, $"Engine URL: {EngineUrl} | Allow LAN Engine: {AllowLanEngine}");
+        sb.AppendLine(inv, $"Sidecar ELF: {(elf != null ? $"{elf.FileName} ({elf.SizeFormatted}, SHA-256={elf.ShortSha256}..., Path={elf.FullPath})" : "MISSING")}");
+        sb.AppendLine(inv, $"UI State: {ConnectionState} | Pill='{ConnectionStatusText}' | IsProbing={IsProbing} | HubBusy={Hub.IsBusy} | DaemonBadge='{Hub.DaemonBadgeText}'");
+        sb.AppendLine(inv, $"Active ELF: {ActiveElfStatusText}");
+        sb.AppendLine(inv, $"Last Probed: {LastProbedText}");
+        sb.AppendLine(inv, $"Daemon Telemetry: FW={Hub.DaemonFirmwareText} | PID={Hub.DaemonPidText} | RestMode={Hub.DaemonRestModeText} | Resumes={Hub.DaemonResumesText} | kstuff={Hub.DaemonKstuffText} | Gate={Hub.DaemonKstuffGateText} | ShadowMount={Hub.DaemonShadowMountText}");
+        sb.AppendLine(inv, $"Companions: {Hub.DaemonCompanionsText}");
+        if (Hub.HasDaemonConflicts)
+        {
+            sb.AppendLine(inv, $"Conflicts: {Hub.DaemonConflictsText}");
+        }
+        sb.AppendLine();
+        sb.AppendLine("--- Service Health Matrix ---");
+        if (LastHealth != null)
+        {
+            foreach (ServiceProbeResult s in LastHealth.Services)
+            {
+                sb.AppendLine(inv, $"  [{(s.Online ? "OPEN" : "DOWN")}] {s.Label} ({s.PortText}): {s.StatusText} — {s.Detail}");
+            }
+            if (LastHealth.Diagnostics.Count > 0)
+            {
+                sb.AppendLine("Probe Diagnostics:");
+                foreach (string d in LastHealth.Diagnostics)
+                {
+                    sb.AppendLine(inv, $"  - {d}");
+                }
+            }
+        }
+        else
+        {
+            sb.AppendLine("  (No completed health report yet)");
+        }
+        sb.AppendLine();
+        sb.AppendLine("--- Recent Activity Log ---");
+        lock (_logLock)
+        {
+            foreach (string line in _logLines.TakeLast(60))
+            {
+                sb.AppendLine(line);
+            }
+        }
+        return sb.ToString();
     }
 
     [RelayCommand]
     public async Task ProbeAsync()
     {
-        if (IsProbing) return;
-        IsProbing = true;
-        ConnectionStatusText = "Probing...";
+        long myGen = Interlocked.Increment(ref _probeGeneration);
+        CancellationTokenSource? prev = Interlocked.Exchange(ref _probeCts, null);
+        if (prev != null)
+        {
+            try { prev.Cancel(); } catch { }
+            prev.Dispose();
+        }
+        var cts = new CancellationTokenSource();
+        Interlocked.Exchange(ref _probeCts, cts);
+        CancellationToken ct = cts.Token;
+
         try
         {
-            string host = SelectedHost;
-            int elfPort = ElfLoaderPort;
-            int notifyPort = TcpNotifyPort;
-            string eng = EngineUrl;
-            bool allowLan = AllowLanEngine;
+            string host = string.Empty;
+            int elfPort = 9021;
+            int notifyPort = 6969;
+            string eng = string.Empty;
+            bool allowLan = false;
+
+            await EnqueueAsync(() =>
+            {
+                host = (SelectedHost ?? string.Empty).Trim();
+                elfPort = ElfLoaderPort;
+                notifyPort = TcpNotifyPort;
+                eng = EngineUrl;
+                allowLan = AllowLanEngine;
+
+                IsProbing = true;
+                ConnectionState = ConsoleConnectionState.Probing;
+                ConnectionStatusText = "Probing...";
+                ConnectionDetailText = string.IsNullOrEmpty(host) ? "No PS5 IP configured" : $"Checking {host}...";
+            }).ConfigureAwait(false);
+
+            if (ct.IsCancellationRequested || myGen != Volatile.Read(ref _probeGeneration))
+            {
+                return;
+            }
 
             ConsoleHealthReport report = await Ps5LanDiscovery
-                .ProbeConsoleHealthAsync(host, elfPort, notifyPort, eng, allowLan)
+                .ProbeConsoleHealthAsync(host, elfPort, notifyPort, eng, allowLan, ct)
                 .ConfigureAwait(false);
 
-            Enqueue(() =>
+            if (ct.IsCancellationRequested || myGen != Volatile.Read(ref _probeGeneration))
             {
+                return;
+            }
+
+            await EnqueueAsync(() =>
+            {
+                if (myGen != Volatile.Read(ref _probeGeneration)) return;
+
+                string nowText = $"Checked {DateTime.Now:HH:mm:ss}";
                 LastHealth = report;
+                LastProbedText = nowText;
                 if (!string.IsNullOrEmpty(report.ConsoleName))
                 {
                     SelectedConsoleName = report.ConsoleName;
@@ -298,28 +581,106 @@ public sealed partial class MainViewModel : ObservableObject
                 IsDaemonOnline = report.DaemonOnline;
                 IsNativeIconReady = report.SupportsNativeIcons;
                 IsBridgeOnlyFallback = !report.SupportsNativeIcons && !report.Notify6969Open && report.Ps5UploadOnline;
-                ConnectionStatusText = report.RecommendedTransport;
+
+                if (string.IsNullOrWhiteSpace(host))
+                {
+                    ConnectionState = ConsoleConnectionState.NoHost;
+                    ConnectionStatusText = "Enter PS5 IP";
+                    ActiveElfStatusText = "No PS5 IP configured";
+                }
+                else if (!string.IsNullOrEmpty(report.HostValidationError))
+                {
+                    ConnectionState = ConsoleConnectionState.Error;
+                    ConnectionStatusText = "Invalid PS5 IP";
+                    ActiveElfStatusText = report.HostValidationError;
+                }
+                else if (report.DaemonOnline)
+                {
+                    ConnectionState = ConsoleConnectionState.DaemonActive;
+                    ConnectionStatusText = $"Connected · ELF v{report.DaemonVersion}";
+                    ActiveElfStatusText = $"ps5_toastd.elf ACTIVE (v{report.DaemonVersion} · :{notifyPort})";
+                }
+                else if (report.Notify6969Open)
+                {
+                    ConnectionState = ConsoleConnectionState.GenericListener;
+                    ConnectionStatusText = $"Connected · Notify :{notifyPort}";
+                    ActiveElfStatusText = $"No ps5_toastd.elf active (generic listener on :{notifyPort})";
+                }
+                else if (report.ElfPrimaryOpen || report.Elf9021Open || report.Elf9020Open)
+                {
+                    int openElfPort = report.Elf9021Open ? 9021 : (report.ElfPrimaryOpen ? elfPort : 9020);
+                    ConnectionState = ConsoleConnectionState.ElfLoaderReady;
+                    ConnectionStatusText = "PS5 Online · ELF Inactive";
+                    ActiveElfStatusText = $"No .elf active (elfldr :{openElfPort} ready to deploy)";
+                }
+                else if (report.Ps5UploadOnline)
+                {
+                    ConnectionState = ConsoleConnectionState.BridgeOnly;
+                    ConnectionStatusText = "Bridge Only · No ELF";
+                    ActiveElfStatusText = "No .elf active (PS5Upload text-only fallback)";
+                }
+                else
+                {
+                    ConnectionState = ConsoleConnectionState.Offline;
+                    ConnectionStatusText = "Offline";
+                    ActiveElfStatusText = "No .elf active (Console unreachable)";
+                }
+
                 ConnectionDetailText = report.Summary;
                 FooterStatus = report.Summary;
                 OnPropertyChanged(nameof(TransportFidelityBadge));
 
-                Hub.ApplyHealthReport(report);
+                if (string.IsNullOrWhiteSpace(host))
+                {
+                    Hub.ApplyNoHostState(report, nowText);
+                }
+                else
+                {
+                    Hub.ApplyHealthReport(report, nowText);
+                }
                 Studio.RefreshPreviewFidelity();
-                Log($"Probe {host}: {report.Summary}");
-            });
+
+                Log($"Probe {(string.IsNullOrEmpty(host) ? "(empty)" : host)}: {report.Summary}");
+                foreach (string d in report.Diagnostics)
+                {
+                    Log($"  • {d}");
+                }
+            }).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Superseded by a newer ProbeAsync call.
         }
         catch (Exception ex)
         {
-            Enqueue(() =>
+            await EnqueueAsync(() =>
             {
+                if (myGen != Volatile.Read(ref _probeGeneration)) return;
+                ConnectionState = ConsoleConnectionState.Error;
                 ConnectionStatusText = "Probe Error";
                 ConnectionDetailText = ex.Message;
+                ActiveElfStatusText = "Probe failed — see Activity Log";
+                LastProbedText = $"Error {DateTime.Now:HH:mm:ss}";
                 Log($"Probe error: {ex.Message}");
-            });
+            }).ConfigureAwait(false);
         }
         finally
         {
-            Enqueue(() => IsProbing = false);
+            if (myGen == Volatile.Read(ref _probeGeneration))
+            {
+                await EnqueueAsync(() =>
+                {
+                    if (myGen == Volatile.Read(ref _probeGeneration))
+                    {
+                        IsProbing = false;
+                    }
+                }).ConfigureAwait(false);
+            }
+            if (ReferenceEquals(Volatile.Read(ref _probeCts), cts))
+            {
+                Interlocked.CompareExchange(ref _probeCts, null, cts);
+                cts.Dispose();
+            }
         }
     }
 
@@ -423,6 +784,31 @@ public sealed partial class MainViewModel : ObservableObject
                 else
                 {
                     IsInfoBarOpen = false;
+                }
+
+                if (res.TransportUsed.StartsWith("Daemon:", StringComparison.OrdinalIgnoreCase) && !IsDaemonOnline)
+                {
+                    IsDaemonOnline = true;
+                    IsNativeIconReady = true;
+                    IsBridgeOnlyFallback = false;
+                    ConnectionState = ConsoleConnectionState.DaemonActive;
+                    ConnectionStatusText = $"Connected · ELF (:{TcpNotifyPort})";
+                    ActiveElfStatusText = $"ps5_toastd.elf responding on :{TcpNotifyPort} — verifying...";
+                    OnPropertyChanged(nameof(TransportFidelityBadge));
+                    Studio.RefreshPreviewFidelity();
+                    _ = ProbeAsync();
+                }
+                else if (res.TransportUsed.StartsWith("ELF:", StringComparison.OrdinalIgnoreCase) &&
+                         ConnectionState is ConsoleConnectionState.Offline or ConsoleConnectionState.NoHost or ConsoleConnectionState.Error)
+                {
+                    IsNativeIconReady = true;
+                    IsBridgeOnlyFallback = false;
+                    ConnectionState = ConsoleConnectionState.ElfLoaderReady;
+                    ConnectionStatusText = "PS5 Online · ELF Inactive";
+                    ActiveElfStatusText = $"One-shot ELF delivered — checking :{ElfLoaderPort}...";
+                    OnPropertyChanged(nameof(TransportFidelityBadge));
+                    Studio.RefreshPreviewFidelity();
+                    _ = ProbeAsync();
                 }
             }
             else

@@ -1,91 +1,158 @@
 <Styles xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
     <Styles.Resources>
-        <!-- Branded cobalt & obsidian palette unified with WinUI 3 -->
-        <SolidColorBrush x:Key="BrandAccentBrush" Color="#FF0070D1" />
-        <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#FF2E8BFF" />
-        <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="#FF005AA8" />
-        <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#290070D1" />
-        <SolidColorBrush x:Key="BrandAccentStrokeBrush" Color="#802E8BFF" />
-        <SolidColorBrush x:Key="BrandAccentTextBrush" Color="#FF60AEFF" />
+        <ResourceDictionary>
+            <ResourceDictionary.ThemeDictionaries>
+                <ResourceDictionary x:Key="Dark">
+                    <!-- Branded cobalt & obsidian palette unified with WinUI 3 -->
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#FF0070D1" />
+                    <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#FF2E8BFF" />
+                    <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="#FF005AA8" />
+                    <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#290070D1" />
+                    <SolidColorBrush x:Key="BrandAccentStrokeBrush" Color="#802E8BFF" />
+                    <SolidColorBrush x:Key="BrandAccentTextBrush" Color="#FF60AEFF" />
 
-        <SolidColorBrush x:Key="AppWindowBgBrush" Color="#FF090D14" />
-        <SolidColorBrush x:Key="DeskHeaderBgBrush" Color="#FF0E1420" />
-        <SolidColorBrush x:Key="DeskSurfaceBrush" Color="#FF141C2B" />
-        <SolidColorBrush x:Key="DeskSurfaceAltBrush" Color="#FF101622" />
-        <SolidColorBrush x:Key="DeskTileBrush" Color="#FF182233" />
-        <SolidColorBrush x:Key="DeskTileHoverBrush" Color="#FF202E44" />
-        <SolidColorBrush x:Key="DeskStrokeBrush" Color="#1FFFFFFF" />
-        <SolidColorBrush x:Key="DeskStrokeStrongBrush" Color="#38FFFFFF" />
-        <SolidColorBrush x:Key="DeskDividerBrush" Color="#14FFFFFF" />
-        <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF1F5F9" />
-        <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFA8B6C9" />
-        <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF708096" />
+                    <SolidColorBrush x:Key="AppWindowBgBrush" Color="#FF090D14" />
+                    <SolidColorBrush x:Key="DeskHeaderBgBrush" Color="#FF0E1420" />
+                    <SolidColorBrush x:Key="DeskSurfaceBrush" Color="#FF141C2B" />
+                    <SolidColorBrush x:Key="DeskSurfaceAltBrush" Color="#FF101622" />
+                    <SolidColorBrush x:Key="DeskTileBrush" Color="#FF182233" />
+                    <SolidColorBrush x:Key="DeskTileHoverBrush" Color="#FF202E44" />
+                    <SolidColorBrush x:Key="DeskStrokeBrush" Color="#1FFFFFFF" />
+                    <SolidColorBrush x:Key="DeskStrokeStrongBrush" Color="#38FFFFFF" />
+                    <SolidColorBrush x:Key="DeskDividerBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="NavHoverBgBrush" Color="#14FFFFFF" />
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFF1F5F9" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FFA8B6C9" />
+                    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF708096" />
+                    <SolidColorBrush x:Key="ChipOverlayBgBrush" Color="#22FFFFFF" />
+                    <SolidColorBrush x:Key="ChipOverlayBorderBrush" Color="#26FFFFFF" />
+                    <SolidColorBrush x:Key="KeycapBgBrush" Color="#FF0E1420" />
 
-        <RadialGradientBrush x:Key="TvStageBackdropBrush" Center="82%,22%" GradientOrigin="82%,22%" RadiusX="88%" RadiusY="95%">
-            <GradientStop Color="#FF14294A" Offset="0.0" />
-            <GradientStop Color="#FF0C182D" Offset="0.52" />
-            <GradientStop Color="#FF060B14" Offset="1.0" />
-        </RadialGradientBrush>
-        <SolidColorBrush x:Key="TvToastOverlayBrush" Color="#F2161D29" />
-        <SolidColorBrush x:Key="TvToastBorderBrush" Color="#38FFFFFF" />
-        <SolidColorBrush x:Key="TvSafeMarginBrush" Color="#14FFFFFF" />
+                    <RadialGradientBrush x:Key="TvStageBackdropBrush" Center="82%,22%" GradientOrigin="82%,22%" RadiusX="88%" RadiusY="95%">
+                        <GradientStop Color="#FF14294A" Offset="0.0" />
+                        <GradientStop Color="#FF0C182D" Offset="0.52" />
+                        <GradientStop Color="#FF060B14" Offset="1.0" />
+                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="TvToastOverlayBrush" Color="#F2161D29" />
+                    <SolidColorBrush x:Key="TvToastBorderBrush" Color="#38FFFFFF" />
+                    <SolidColorBrush x:Key="TvSafeMarginBrush" Color="#14FFFFFF" />
 
-        <SolidColorBrush x:Key="StatusOkBrush" Color="#FF22C55E" />
-        <SolidColorBrush x:Key="StatusOkBgBrush" Color="#2622C55E" />
-        <SolidColorBrush x:Key="StatusWarnBrush" Color="#FFF59E0B" />
-        <SolidColorBrush x:Key="StatusWarnBgBrush" Color="#26F59E0B" />
-        <SolidColorBrush x:Key="StatusErrBrush" Color="#FFEF4444" />
-        <SolidColorBrush x:Key="StatusErrBgBrush" Color="#29EF4444" />
-        <SolidColorBrush x:Key="StatusInfoBrush" Color="#FF38BDF8" />
-        <SolidColorBrush x:Key="StatusInfoBgBrush" Color="#2438BDF8" />
-        <SolidColorBrush x:Key="TrophyPlatinumBrush" Color="#FF7DD3FC" />
-        <SolidColorBrush x:Key="TrophyGoldBrush" Color="#FFFBBF24" />
-        <SolidColorBrush x:Key="TrophySilverBrush" Color="#FFD4DEE8" />
-        <SolidColorBrush x:Key="TrophyBronzeBrush" Color="#FFDE8242" />
+                    <SolidColorBrush x:Key="StatusOkBrush" Color="#FF22C55E" />
+                    <SolidColorBrush x:Key="StatusOkBgBrush" Color="#2622C55E" />
+                    <SolidColorBrush x:Key="StatusOkBorderBrush" Color="#8022C55E" />
+                    <SolidColorBrush x:Key="StatusWarnBrush" Color="#FFF59E0B" />
+                    <SolidColorBrush x:Key="StatusWarnBgBrush" Color="#26F59E0B" />
+                    <SolidColorBrush x:Key="StatusWarnBorderBrush" Color="#80F59E0B" />
+                    <SolidColorBrush x:Key="StatusErrBrush" Color="#FFEF4444" />
+                    <SolidColorBrush x:Key="StatusErrBgBrush" Color="#29EF4444" />
+                    <SolidColorBrush x:Key="StatusErrBorderBrush" Color="#80EF4444" />
+                    <SolidColorBrush x:Key="StatusInfoBrush" Color="#FF38BDF8" />
+                    <SolidColorBrush x:Key="StatusInfoBgBrush" Color="#2438BDF8" />
+                    <SolidColorBrush x:Key="TrophyPlatinumBrush" Color="#FF7DD3FC" />
+                    <SolidColorBrush x:Key="TrophyGoldBrush" Color="#FFFBBF24" />
+                    <SolidColorBrush x:Key="TrophySilverBrush" Color="#FFD4DEE8" />
+                    <SolidColorBrush x:Key="TrophyBronzeBrush" Color="#FFDE8242" />
+                </ResourceDictionary>
 
-        <FontFamily x:Key="MonoFontFamily">JetBrains Mono, Cascadia Mono, Fira Code, Liberation Mono, DejaVu Sans Mono, monospace</FontFamily>
+                <ResourceDictionary x:Key="Light">
+                    <SolidColorBrush x:Key="BrandAccentBrush" Color="#FF005EB0" />
+                    <SolidColorBrush x:Key="BrandAccentHoverBrush" Color="#FF0070D1" />
+                    <SolidColorBrush x:Key="BrandAccentPressedBrush" Color="#FF004B8D" />
+                    <SolidColorBrush x:Key="BrandAccentSubtleBrush" Color="#1A0070D1" />
+                    <SolidColorBrush x:Key="BrandAccentStrokeBrush" Color="#660070D1" />
+                    <SolidColorBrush x:Key="BrandAccentTextBrush" Color="#FF00539B" />
+
+                    <SolidColorBrush x:Key="AppWindowBgBrush" Color="#FFF3F5F9" />
+                    <SolidColorBrush x:Key="DeskHeaderBgBrush" Color="#FFE9EDF4" />
+                    <SolidColorBrush x:Key="DeskSurfaceBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="DeskSurfaceAltBrush" Color="#FFF8FAFC" />
+                    <SolidColorBrush x:Key="DeskTileBrush" Color="#FFFFFFFF" />
+                    <SolidColorBrush x:Key="DeskTileHoverBrush" Color="#FFF1F5F9" />
+                    <SolidColorBrush x:Key="DeskStrokeBrush" Color="#1F0F172A" />
+                    <SolidColorBrush x:Key="DeskStrokeStrongBrush" Color="#330F172A" />
+                    <SolidColorBrush x:Key="DeskDividerBrush" Color="#170F172A" />
+                    <SolidColorBrush x:Key="NavHoverBgBrush" Color="#120F172A" />
+                    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FF0F172A" />
+                    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#FF475569" />
+                    <SolidColorBrush x:Key="TextTertiaryBrush" Color="#FF64748B" />
+                    <SolidColorBrush x:Key="ChipOverlayBgBrush" Color="#120F172A" />
+                    <SolidColorBrush x:Key="ChipOverlayBorderBrush" Color="#240F172A" />
+                    <SolidColorBrush x:Key="KeycapBgBrush" Color="#FFF1F5F9" />
+
+                    <RadialGradientBrush x:Key="TvStageBackdropBrush" Center="82%,22%" GradientOrigin="82%,22%" RadiusX="88%" RadiusY="95%">
+                        <GradientStop Color="#FF14294A" Offset="0.0" />
+                        <GradientStop Color="#FF0C182D" Offset="0.52" />
+                        <GradientStop Color="#FF060B14" Offset="1.0" />
+                    </RadialGradientBrush>
+                    <SolidColorBrush x:Key="TvToastOverlayBrush" Color="#F2161D29" />
+                    <SolidColorBrush x:Key="TvToastBorderBrush" Color="#38FFFFFF" />
+                    <SolidColorBrush x:Key="TvSafeMarginBrush" Color="#14FFFFFF" />
+
+                    <SolidColorBrush x:Key="StatusOkBrush" Color="#FF15803D" />
+                    <SolidColorBrush x:Key="StatusOkBgBrush" Color="#1F15803D" />
+                    <SolidColorBrush x:Key="StatusOkBorderBrush" Color="#6615803D" />
+                    <SolidColorBrush x:Key="StatusWarnBrush" Color="#FFB45309" />
+                    <SolidColorBrush x:Key="StatusWarnBgBrush" Color="#1FB45309" />
+                    <SolidColorBrush x:Key="StatusWarnBorderBrush" Color="#66B45309" />
+                    <SolidColorBrush x:Key="StatusErrBrush" Color="#FFB91C1C" />
+                    <SolidColorBrush x:Key="StatusErrBgBrush" Color="#1FB91C1C" />
+                    <SolidColorBrush x:Key="StatusErrBorderBrush" Color="#66B91C1C" />
+                    <SolidColorBrush x:Key="StatusInfoBrush" Color="#FF0369A1" />
+                    <SolidColorBrush x:Key="StatusInfoBgBrush" Color="#1F0369A1" />
+                    <SolidColorBrush x:Key="TrophyPlatinumBrush" Color="#FF0284C7" />
+                    <SolidColorBrush x:Key="TrophyGoldBrush" Color="#FFB45309" />
+                    <SolidColorBrush x:Key="TrophySilverBrush" Color="#FF475569" />
+                    <SolidColorBrush x:Key="TrophyBronzeBrush" Color="#FF9A3412" />
+                </ResourceDictionary>
+            </ResourceDictionary.ThemeDictionaries>
+
+            <FontFamily x:Key="MonoFontFamily">JetBrains Mono, Cascadia Mono, Fira Code, Liberation Mono, DejaVu Sans Mono, monospace</FontFamily>
+        </ResourceDictionary>
     </Styles.Resources>
 
     <Style Selector="Border.DeskPanel">
-        <Setter Property="Background" Value="{StaticResource DeskSurfaceBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DeskStrokeBrush}" />
+        <Setter Property="Background" Value="{DynamicResource DeskSurfaceBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DeskStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
     </Style>
 
     <Style Selector="Button.Accent">
-        <Setter Property="Background" Value="{StaticResource BrandAccentBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BrandAccentBrush}" />
         <Setter Property="Foreground" Value="White" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="14,7" />
         <Setter Property="FontWeight" Value="SemiBold" />
     </Style>
     <Style Selector="Button.Accent:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource BrandAccentHoverBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BrandAccentHoverBrush}" />
+        <Setter Property="Foreground" Value="White" />
     </Style>
 
     <Style Selector="Button.Chip">
-        <Setter Property="Background" Value="{StaticResource DeskTileBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DeskStrokeBrush}" />
+        <Setter Property="Background" Value="{DynamicResource DeskTileBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DeskStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
         <Setter Property="CornerRadius" Value="4" />
         <Setter Property="Padding" Value="10,5" />
         <Setter Property="FontSize" Value="12" />
     </Style>
     <Style Selector="Button.Chip:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{StaticResource DeskTileHoverBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DeskStrokeStrongBrush}" />
+        <Setter Property="Background" Value="{DynamicResource DeskTileHoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DeskStrokeStrongBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="Button.Chip.Accent">
-        <Setter Property="Background" Value="{StaticResource BrandAccentSubtleBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BrandAccentStrokeBrush}" />
-        <Setter Property="Foreground" Value="White" />
+        <Setter Property="Background" Value="{DynamicResource BrandAccentSubtleBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrandAccentStrokeBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
+
     <Style Selector="Button.NavBtn">
         <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}" />
         <Setter Property="HorizontalAlignment" Value="Stretch" />
         <Setter Property="HorizontalContentAlignment" Value="Left" />
         <Setter Property="Padding" Value="12,9" />
@@ -94,23 +161,42 @@
         <Setter Property="BorderBrush" Value="Transparent" />
     </Style>
     <Style Selector="Button.NavBtn:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="#14FFFFFF" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
+        <Setter Property="Background" Value="{DynamicResource NavHoverBgBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
     </Style>
     <Style Selector="Button.NavBtn.Active">
-        <Setter Property="Background" Value="{StaticResource BrandAccentSubtleBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource BrandAccentStrokeBrush}" />
+        <Setter Property="Background" Value="{DynamicResource BrandAccentSubtleBrush}" />
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource BrandAccentStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
     </Style>
+
     <Style Selector="Border.PresetCard">
-        <Setter Property="Background" Value="{StaticResource DeskTileBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DeskStrokeBrush}" />
+        <Setter Property="Background" Value="{DynamicResource DeskTileBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DeskStrokeBrush}" />
         <Setter Property="BorderThickness" Value="1" />
         <Setter Property="CornerRadius" Value="8" />
     </Style>
     <Style Selector="Border.PresetCard:pointerover">
-        <Setter Property="Background" Value="{StaticResource DeskTileHoverBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource DeskStrokeStrongBrush}" />
+        <Setter Property="Background" Value="{DynamicResource DeskTileHoverBrush}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource DeskStrokeStrongBrush}" />
+    </Style>
+
+    <!-- Enhanced Keyboard Focus Ring (toggled from Settings & Accessibility) -->
+    <Style Selector="Window.HighContrastFocus Button:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource BrandAccentHoverBrush}" />
+        <Setter Property="BorderThickness" Value="2.5" />
+    </Style>
+    <Style Selector="Window.HighContrastFocus ComboBox:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource BrandAccentHoverBrush}" />
+        <Setter Property="BorderThickness" Value="2.5" />
+    </Style>
+    <Style Selector="Window.HighContrastFocus TextBox:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource BrandAccentHoverBrush}" />
+        <Setter Property="BorderThickness" Value="2.5" />
+    </Style>
+    <Style Selector="Window.HighContrastFocus ToggleSwitch:focus-visible">
+        <Setter Property="BorderBrush" Value="{DynamicResource BrandAccentHoverBrush}" />
+        <Setter Property="BorderThickness" Value="2" />
     </Style>
 </Styles>

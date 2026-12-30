@@ -2,6 +2,19 @@
 
 All notable changes to PS5 Debug Toast are documented in this file.
 
+## [V1.0.2-pre.2] - 2026-12-30
+
+### Added
+- **Animated SVG Bread & Toaster Mascot** in **Console & Daemon** on both Windows WinUI 3 (`ToasterMascotControl`) and Linux Avalonia: smoothly animates across `Sleeping`, `Cooking`, `Popped` (with lever click & sparkles), and `Burnt` states, supports click-to-preview, and respects **Reduce Motion**.
+- **Settings & Accessibility Hub (`Ctrl+5`)** on both Windows and Linux with live, no-restart switching across **9 verified languages** (`en`, `es`, `fr`, `de`, `it`, `pt`, `zh`, `ko`, `ja`) and persisted accessibility options (`ThemeMode`, `ReduceMotion`, `TextScalePercent` `100%`/`115%`/`125%`, `HighContrastFocus`, `ShowKeyboardHints`, and `AutoProbeOnStartup`).
+- **Copy Diagnostics & Live Probe Timestamp:** Added one-click **Copy Diagnostics** and `Checked HH:mm:ss` timestamps to both platforms, plus richer probing/deployment diagnostic traces in `PS5DebugToast.Core`.
+
+### Fixed
+- **Fixed WinUI 3 stuck `"Deploying..."` / `"Offline"` status bug (`RPC_E_WRONG_THREAD`):** marshaled background probe and deploy callbacks back to the UI thread so status updates never silently drop.
+- **Clearer Connection & Active `.elf` Status UI:** distinguishes `PS5 Online · ELF Inactive`, `Connected · ELF v1.0.1`, `Deploying...`, and `Offline` across the top header badge, Console & Daemon headline, and action cards on both Windows and Linux.
+- **Navigation Pane Clipping:** widened the sidebar pane to `256 px` on WinUI 3 and Avalonia so `"Settings & Accessibility"` and localized labels fit cleanly without truncation.
+- **Test & Hardware Verification:** expanded `PS5DebugToast.Tests` to **123/123 passing tests** (including 18 localization/settings tests and 8 mock daemon/router tests) and verified live end-to-end on PS5 FW `14.40`.
+
 ## [V1.0.1] - 2026-12-29
 
 ### Added

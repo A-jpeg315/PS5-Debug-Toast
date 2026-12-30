@@ -5,7 +5,7 @@
 <p align="center">
   <a href="#elnino-notice"><img alt="ElNino 14.00–14.42 · No HEN" src="https://img.shields.io/badge/ElNino-14.00--14.42%20(No%20HEN)-F59E0B?style=flat-square&amp;labelColor=0B1220"></a>
   <a href="#firmware-spectrum--coexistence"><img alt="Tested FW 14.40" src="https://img.shields.io/badge/Tested-FW%2014.40-22C55E?style=flat-square&amp;labelColor=0B1220"></a>
-  <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1"><img alt="Pre-Release V1.0.2-pre.1" src="https://img.shields.io/badge/Pre--Release-V1.0.2--pre.1-F59E0B?style=flat-square&amp;labelColor=0B1220"></a>
+  <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.2"><img alt="Pre-Release V1.0.2-pre.2" src="https://img.shields.io/badge/Pre--Release-V1.0.2--pre.2-F59E0B?style=flat-square&amp;labelColor=0B1220"></a>
   <a href="#verified-linux-matrix"><img alt="Linux Verified" src="https://img.shields.io/badge/Linux-5%2F5%20Verified-6366F1?style=flat-square&amp;labelColor=0B1220"></a>
   <a href="#license--credits"><img alt="License MIT / GPLv3" src="https://img.shields.io/badge/License-MIT%20%2F%20GPLv3-38BDF8?style=flat-square&amp;labelColor=0B1220"></a>
 </p>
@@ -22,8 +22,8 @@
 <a id="elnino-notice"></a>
 
 > [!IMPORTANT]
-> **Current build: [V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1).**
-> Grab the latest Windows, Linux, and PS5 ELF builds from the **[V1.0.2-pre.1 pre-release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)**.
+> **Current build: [V1.0.2-pre.2 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.2).**
+> Grab the latest Windows, Linux, and PS5 ELF builds from the **[V1.0.2-pre.2 pre-release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.2)**.
 
 > [!WARNING]
 > **Using [ElNino (`BreadJS/elnino`)](https://github.com/BreadJS/elnino) (FW 14.00–14.42)? Do NOT load a HEN.**
@@ -46,7 +46,7 @@
   <tr>
     <td valign="top">
       <ol>
-        <li>Download &amp; extract <strong><code>PS5DebugToast-V1.0.1-win-x64.zip</code></strong> from the <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1"><strong>V1.0.2-pre.1 pre-release</strong></a>.</li>
+        <li>Download &amp; extract <strong><code>PS5DebugToast-V1.0.1-win-x64.zip</code></strong> from the <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.2"><strong>V1.0.2-pre.2 pre-release</strong></a>.</li>
         <li>Double-click <strong><code>PS5DebugToast.exe</code></strong> in the root folder <em>(keep <code>app\</code> &amp; <code>payloads\</code> beside it)</em>.</li>
         <li>Requires <strong>.NET 10 Desktop Runtime</strong> &amp; <strong>Windows App Runtime 1.8</strong>.</li>
       </ol>
@@ -212,7 +212,7 @@ export PS5_PAYLOAD_SDK=/opt/ps5-payload-sdk
 ./elf/build_elf.sh        # Linux / macOS / Git Bash
 # or: .\elf\build_elf.ps1 # Windows PowerShell
 
-# 2. Build & run all 58 tests
+# 2. Build & run all 123 tests
 dotnet build PS5DebugToast.sln -c Release
 dotnet test PS5DebugToast.Tests -c Release
 
@@ -224,16 +224,16 @@ dotnet test PS5DebugToast.Tests -c Release
 
 ## Downloads (Pre-Release)
 
-> Grab the latest builds from the **[V1.0.2-pre.1 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1)**.
+> Grab the latest builds from the **[V1.0.2-pre.2 Pre-Release](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.2)**.
 
 | Asset | Platform / Purpose | Size |
 | :--- | :--- | :---: |
-| [PS5DebugToast-V1.0.1-win-x64.zip](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/PS5DebugToast-V1.0.1-win-x64.zip) | Windows 11 root launcher (`PS5DebugToast.exe`) + WinUI 3 + CLI | `18.1 MB` |
-| [ps5debugtoast-V1.0.1-linux-x64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5debugtoast-V1.0.1-linux-x64.tar.gz) | Linux x64 Avalonia Desktop + single-file CLI | `48.1 MB` |
-| [ps5debugtoast-V1.0.1-linux-arm64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5debugtoast-V1.0.1-linux-arm64.tar.gz) | Linux ARM64 (`aarch64`) Avalonia Desktop + CLI | `45.5 MB` |
-| [ps5_toastd-v1.0.1-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5_toastd-v1.0.1-ps5.elf) | Persistent TCP `:6969` PS5 daemon (GPLv3) | `198 KB` |
-| [ps5_toast_oneshot-v1.0.1-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/ps5_toast_oneshot-v1.0.1-ps5.elf) | Dual-ABI `:9020`/`:9021` one-shot template (GPLv3) | `86 KB` |
-| [SHA256SUMS.txt](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.1/SHA256SUMS.txt) | LF-normalized SHA-256 verification sums | `500 B` |
+| [PS5DebugToast-V1.0.1-win-x64.zip](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.2/PS5DebugToast-V1.0.1-win-x64.zip) | Windows 11 root launcher (`PS5DebugToast.exe`) + WinUI 3 + CLI | `18.5 MB` |
+| [ps5debugtoast-V1.0.1-linux-x64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.2/ps5debugtoast-V1.0.1-linux-x64.tar.gz) | Linux x64 Avalonia Desktop + single-file CLI | `48.1 MB` |
+| [ps5debugtoast-V1.0.1-linux-arm64.tar.gz](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.2/ps5debugtoast-V1.0.1-linux-arm64.tar.gz) | Linux ARM64 (`aarch64`) Avalonia Desktop + CLI | `45.5 MB` |
+| [ps5_toastd-v1.0.1-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.2/ps5_toastd-v1.0.1-ps5.elf) | Persistent TCP `:6969` PS5 daemon (GPLv3) | `198 KB` |
+| [ps5_toast_oneshot-v1.0.1-ps5.elf](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.2/ps5_toast_oneshot-v1.0.1-ps5.elf) | Dual-ABI `:9020`/`:9021` one-shot template (GPLv3) | `86 KB` |
+| [SHA256SUMS.txt](https://github.com/A-jpeg315/PS5-Debug-Toast/releases/download/V1.0.2-pre.2/SHA256SUMS.txt) | LF-normalized SHA-256 verification sums | `500 B` |
 
 <p align="center"><img src="docs/artwork/section-wave.svg" width="100%" alt=""></p>
 
@@ -249,7 +249,7 @@ Built with [ps5-payload-dev/sdk](https://github.com/ps5-payload-dev/sdk), [ElNin
 
 <p align="center">
   <strong>&#x2014; <a href="https://github.com/A-jpeg315">A-jpeg315</a></strong> &nbsp;&#x2022;&nbsp;
-  <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.1">Pre-Release V1.0.2-pre.1</a> &nbsp;&#x2022;&nbsp;
+  <a href="https://github.com/A-jpeg315/PS5-Debug-Toast/releases/tag/V1.0.2-pre.2">Pre-Release V1.0.2-pre.2</a> &nbsp;&#x2022;&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;&#x2022;&nbsp;
   <a href="SECURITY.md">Security</a> &nbsp;&#x2022;&nbsp;
   <a href="LICENSE">MIT</a> / <a href="elf/LICENSE">GPLv3</a>

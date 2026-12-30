@@ -10,7 +10,7 @@
         <Grid Padding="24,18,24,24" ColumnDefinitions="1.05*,1.15*" ColumnSpacing="22" RowDefinitions="Auto,*">
 
             <TextBlock Grid.Row="0" Grid.ColumnSpan="2"
-                       Text="Toast Studio"
+                       Text="{x:Bind ViewModel.Loc.ToastStudioHeading, Mode=OneWay}"
                        Style="{StaticResource TitleTextBlockStyle}"
                        FontSize="22"
                        Margin="0,0,0,14"
@@ -164,7 +164,7 @@
 
                 <!-- Quick-Fill Trophy Tiers -->
                 <StackPanel Spacing="8">
-                    <TextBlock Text="Trophy tier quick-fill" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                    <TextBlock Text="{x:Bind ViewModel.Loc.TrophyQuickFill, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                     <StackPanel Orientation="Horizontal" Spacing="8">
                         <Button Content="Bronze" Click="TrophyTier_Click" Tag="Bronze" Style="{StaticResource CompactChipButtonStyle}" Foreground="{ThemeResource TrophyBronzeBrush}" />
                         <Button Content="Silver" Click="TrophyTier_Click" Tag="Silver" Style="{StaticResource CompactChipButtonStyle}" Foreground="{ThemeResource TrophySilverBrush}" />
@@ -177,15 +177,15 @@
                 <Border Style="{StaticResource DeskPanelBorderStyle}" Padding="14">
                     <StackPanel Spacing="10">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Recent deliveries" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
+                            <TextBlock Text="{x:Bind ViewModel.Loc.RecentDeliveries, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" VerticalAlignment="Center" />
                             <Button Grid.Column="1"
-                                    Content="Clear"
+                                    Content="{x:Bind ViewModel.Loc.Clear, Mode=OneWay}"
                                     Command="{x:Bind ViewModel.ClearHistoryCommand}"
                                     Style="{StaticResource CompactChipButtonStyle}"
                                     Visibility="{x:Bind ViewModel.HasHistory, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
                         </Grid>
 
-                        <TextBlock Text="Notifications you send appear here for one-click re-fire."
+                        <TextBlock Text="{x:Bind ViewModel.Loc.RecentDeliveriesEmpty, Mode=OneWay}"
                                    Style="{StaticResource CaptionTextBlockStyle}"
                                    Foreground="{ThemeResource TextFillColorSecondaryBrush}"
                                    Visibility="{x:Bind ViewModel.HasHistory, Mode=OneWay, Converter={StaticResource InvertBoolToVis}}" />
@@ -227,7 +227,7 @@
                     <!-- Title -->
                     <StackPanel Spacing="5">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Title" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.Loc.TitleLabel, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.TitleCounter, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Grid>
                         <TextBox MaxLength="120"
@@ -240,7 +240,7 @@
                     <!-- Subtitle -->
                     <StackPanel Spacing="5">
                         <Grid ColumnDefinitions="*,Auto">
-                            <TextBlock Text="Subtitle" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.Loc.SubtitleLabel, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock Grid.Column="1" Text="{x:Bind ViewModel.SubtitleCounter, Mode=OneWay}" Style="{StaticResource MonoCaptionTextStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </Grid>
                         <TextBox MaxLength="240"
@@ -254,7 +254,7 @@
 
                     <!-- Dynamic Tokens -->
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Insert live token" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
+                        <TextBlock Text="{x:Bind ViewModel.Loc.InsertLiveToken, Mode=OneWay}" Style="{StaticResource CaptionTextBlockStyle}" Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         <ItemsRepeater ItemsSource="{x:Bind ViewModel.DynamicTokens}">
                             <ItemsRepeater.Layout>
                                 <StackLayout Orientation="Horizontal" Spacing="6" />
@@ -273,7 +273,7 @@
 
                     <!-- Native Icon Gallery (16 Tiles) -->
                     <StackPanel Spacing="6">
-                        <TextBlock Text="Notification icon" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                        <TextBlock Text="{x:Bind ViewModel.Loc.NotificationIcon, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                         <GridView x:Name="IconGalleryGrid"
                                   ItemsSource="{x:Bind ViewModel.IconTiles}"
                                   SelectionMode="None"
@@ -326,35 +326,35 @@
                     <!-- 3-Mode Delivery Style Selector -->
                     <StackPanel Spacing="10">
                         <StackPanel Spacing="1">
-                            <TextBlock Text="Delivery mode" Style="{StaticResource BodyStrongTextBlockStyle}" />
+                            <TextBlock Text="{x:Bind ViewModel.Loc.DeliveryMode, Mode=OneWay}" Style="{StaticResource BodyStrongTextBlockStyle}" />
                             <TextBlock Text="Choose classic Debug/Orbis, real Native Trophy popup, or Interactive button toast."
                                        Style="{StaticResource CaptionTextBlockStyle}"
                                        Foreground="{ThemeResource TextFillColorSecondaryBrush}" />
                         </StackPanel>
 
                         <StackPanel Orientation="Horizontal" Spacing="6">
-                            <ToggleButton Content="Debug / Orbis"
+                            <ToggleButton Content="{x:Bind ViewModel.Loc.ModeDebug, Mode=OneWay}"
                                           IsChecked="{x:Bind ViewModel.IsDebugMode, Mode=OneWay}"
                                           Click="ToastMode_Click"
                                           Tag="debug"
                                           Padding="10,6"
                                           CornerRadius="4"
                                           AutomationProperties.AutomationId="ModeDebugBtn" />
-                            <ToggleButton Content="Native Trophy"
+                            <ToggleButton Content="{x:Bind ViewModel.Loc.ModeNativeTrophy, Mode=OneWay}"
                                           IsChecked="{x:Bind ViewModel.IsNativeTrophyMode, Mode=OneWay}"
                                           Click="ToastMode_Click"
                                           Tag="trophy"
                                           Padding="10,6"
                                           CornerRadius="4"
                                           AutomationProperties.AutomationId="ModeNativeTrophyBtn" />
-                            <ToggleButton Content="Native PS5 UI"
+                            <ToggleButton Content="{x:Bind ViewModel.Loc.ModeNativeUi, Mode=OneWay}"
                                           IsChecked="{x:Bind ViewModel.IsNativeTemplateMode, Mode=OneWay}"
                                           Click="ToastMode_Click"
                                           Tag="native"
                                           Padding="10,6"
                                           CornerRadius="4"
                                           AutomationProperties.AutomationId="ModeNativeTemplateBtn" />
-                            <ToggleButton Content="Interactive Button"
+                            <ToggleButton Content="{x:Bind ViewModel.Loc.ModeInteractive, Mode=OneWay}"
                                           IsChecked="{x:Bind ViewModel.IsInteractiveMode, Mode=OneWay}"
                                           Click="ToastMode_Click"
                                           Tag="interactive"
@@ -498,16 +498,16 @@
                                 AutomationProperties.Name="Send notification to PS5">
                             <StackPanel Orientation="Horizontal" Spacing="8">
                                 <FontIcon Glyph="&#xE724;" FontSize="13.5" />
-                                <TextBlock Text="Send to PS5" />
+                                <TextBlock Text="{x:Bind ViewModel.Loc.SendToPs5, Mode=OneWay}" />
                             </StackPanel>
                         </Button>
-                        <Button Content="Save Preset"
+                        <Button Content="{x:Bind ViewModel.Loc.SavePreset, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.SavePresetCommand}"
                                 AutomationProperties.AutomationId="StudioSavePresetBtn" />
-                        <Button Content="Update Preset"
+                        <Button Content="{x:Bind ViewModel.Loc.UpdatePreset, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.UpdatePresetCommand}"
                                 Visibility="{x:Bind ViewModel.IsEditingCustom, Mode=OneWay, Converter={StaticResource BoolToVis}}" />
-                        <Button Content="Clear"
+                        <Button Content="{x:Bind ViewModel.Loc.Clear, Mode=OneWay}"
                                 Command="{x:Bind ViewModel.ClearCommand}"
                                 AutomationProperties.AutomationId="StudioClearBtn" />
                     </StackPanel>

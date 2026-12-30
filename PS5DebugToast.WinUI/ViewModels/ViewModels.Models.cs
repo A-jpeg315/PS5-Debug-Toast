@@ -5,6 +5,38 @@ using PS5DebugToast.Core;
 
 namespace PS5DebugToast.WinUI.ViewModels;
 
+public enum ConsoleConnectionState
+{
+    NoHost,
+    Probing,
+    DaemonActive,
+    ElfLoaderReady,
+    GenericListener,
+    BridgeOnly,
+    Offline,
+    Error
+}
+
+public enum DaemonBadgeState
+{
+    Unknown,
+    Busy,
+    Active,
+    ReadyToDeploy,
+    PushedUnverified,
+    GenericListener,
+    Failed,
+    Offline
+}
+
+public enum ToasterState
+{
+    Sleeping,
+    Cooking,
+    Popped,
+    Burnt
+}
+
 public sealed partial class CategoryFilterVm : ObservableObject
 {
     public string Name { get; }

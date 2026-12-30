@@ -12,6 +12,7 @@ public sealed partial class PresetDeckViewModel : ObservableObject
     private readonly List<PresetItem> _customPresets;
     private readonly Random _rng = new();
 
+    public Services.LocService Loc => _main.Loc;
     public ObservableCollection<CategoryFilterVm> Categories { get; } = [];
     public ObservableCollection<PresetCardVm> VisiblePresets { get; } = [];
 
@@ -128,7 +129,7 @@ public sealed partial class PresetDeckViewModel : ObservableObject
         for (int i = 0; i < list.Count; i++)
         {
             var card = new PresetCardVm(list[i], favs.Contains(list[i].UniqueKey));
-            if (i < 8)
+            if (_main.ShowKeyboardHints && i < 8)
             {
                 card.HotkeyLabel = $"F{i + 1}";
             }

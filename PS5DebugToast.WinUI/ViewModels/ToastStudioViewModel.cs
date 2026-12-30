@@ -13,6 +13,7 @@ public sealed partial class ToastStudioViewModel : ObservableObject
     private readonly MainViewModel _main;
     private PresetItem? _editingPreset;
 
+    public Services.LocService Loc => _main.Loc;
     public ObservableCollection<IconTileVm> IconTiles { get; } = [];
     public ObservableCollection<HistoryItemVm> History { get; } = [];
     public ObservableCollection<InteractivePreset> InteractiveTemplates { get; } = new(PresetCatalog.InteractivePresets);
@@ -312,10 +313,16 @@ public sealed partial class ToastStudioViewModel : ObservableObject
             IsPreviewFallbackWarning = false;
             ShowPreviewIcon = true;
         }
-        else
+        else if (_main.IsNativeIconReady)
         {
             PreviewFidelityText = $"Direct ELF :{_main.ElfLoaderPort} · Native cxml://";
             IsPreviewFallbackWarning = false;
+            ShowPreviewIcon = true;
+        }
+        else
+        {
+            PreviewFidelityText = "Offline · Connect PS5 or Deploy ELF";
+            IsPreviewFallbackWarning = true;
             ShowPreviewIcon = true;
         }
         OnPropertyChanged(nameof(PreviewMetaChip));
@@ -577,7 +584,7 @@ public sealed partial class ToastStudioViewModel : ObservableObject
         }
         finally
         {
-            IsSending = false;
+            _main.Enqueue(() => IsSending = false);
         }
     }
 

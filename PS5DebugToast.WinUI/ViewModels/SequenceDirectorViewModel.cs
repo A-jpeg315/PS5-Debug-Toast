@@ -13,6 +13,7 @@ public sealed partial class SequenceDirectorViewModel : ObservableObject, IDispo
     private readonly List<SequencePreset> _customSequences;
     private CancellationTokenSource? _cts;
 
+    public Services.LocService Loc => _main.Loc;
     public ObservableCollection<SequencePreset> AllSequences { get; } = [];
     public ObservableCollection<SequenceStepVm> Steps { get; } = [];
 

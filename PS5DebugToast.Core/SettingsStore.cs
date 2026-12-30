@@ -30,6 +30,13 @@ public sealed class AppSettings
     public bool AllowLanEngine { get; set; }
     public bool ClickToSend { get; set; } = true;
     public bool UseNativeTrophyForPresets { get; set; }
+    public string Language { get; set; } = "en";
+    public string ThemeMode { get; set; } = "dark";
+    public bool ReduceMotion { get; set; }
+    public int TextScalePercent { get; set; } = 100;
+    public bool HighContrastFocus { get; set; }
+    public bool ShowKeyboardHints { get; set; } = true;
+    public bool AutoProbeOnStartup { get; set; } = true;
     public List<SavedConsoleEntry> SavedConsoles { get; set; } = [];
     public List<string> FavoriteKeys { get; set; } = [];
 }
@@ -196,6 +203,19 @@ public static class SettingsStore
             }
             fallback.ClickToSend = parsed.ClickToSend;
             fallback.UseNativeTrophyForPresets = parsed.UseNativeTrophyForPresets;
+            fallback.Language = AppLocalization.NormalizeLanguage(parsed.Language);
+            string theme = (parsed.ThemeMode ?? "dark").Trim().ToLowerInvariant();
+            fallback.ThemeMode = theme is "dark" or "light" or "system" ? theme : "dark";
+            fallback.ReduceMotion = parsed.ReduceMotion;
+            fallback.TextScalePercent = parsed.TextScalePercent switch
+            {
+                >= 123 => 130,
+                >= 108 => 115,
+                _ => 100
+            };
+            fallback.HighContrastFocus = parsed.HighContrastFocus;
+            fallback.ShowKeyboardHints = parsed.ShowKeyboardHints;
+            fallback.AutoProbeOnStartup = parsed.AutoProbeOnStartup;
 
             if (parsed.SavedConsoles != null)
             {

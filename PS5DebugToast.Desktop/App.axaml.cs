@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Markup.Xaml;
 using Avalonia.Media.Imaging;
+using Avalonia.Styling;
 using Avalonia.Threading;
 using PS5DebugToast.Core;
 using PS5DebugToast.Desktop.ViewModels;
@@ -35,6 +36,8 @@ public sealed partial class App : Application
                 : SettingsStore.LoadSettings();
 
             var vm = new DesktopMainViewModel(settings);
+            ApplyTheme(settings.ThemeMode);
+            vm.ThemeChanged += ApplyTheme;
             if (isDump)
             {
                 vm.ApplyDemoStateForDumpUi();
@@ -56,7 +59,8 @@ public sealed partial class App : Application
                             (0, "linux_01_preset_deck.png"),
                             (1, "linux_02_toast_studio.png"),
                             (2, "linux_03_sequence_director.png"),
-                            (3, "linux_04_console_hub.png")
+                            (3, "linux_04_console_hub.png"),
+                            (4, "linux_05_settings.png")
                         ];
 
                         foreach ((int tab, string file) in captures)
@@ -98,7 +102,7 @@ public sealed partial class App : Application
                 {
                     try
                     {
-                        for (int tab = 0; tab < 4; tab++)
+                        for (int tab = 0; tab < 5; tab++)
                         {
                             int t = tab;
                             await Dispatcher.UIThread.InvokeAsync(() => vm.ActiveTabIndex = t);
@@ -121,6 +125,10 @@ public sealed partial class App : Application
                         {
                             throw new InvalidOperationException($"Expected >= 10 sequence presets, got {vm.SequencePresets.Count}.");
                         }
+                        if (AppLocalization.SupportedLanguages.Length != 9)
+                        {
+                            throw new InvalidOperationException($"Expected 9 languages, got {AppLocalization.SupportedLanguages.Length}.");
+                        }
                         PayloadFileInfo? daemon = PayloadLocator.TryLoadDaemonElf();
                         if (daemon == null)
                         {
@@ -129,7 +137,7 @@ public sealed partial class App : Application
 
                         vm.PersistSettings();
                         Console.WriteLine(
-                            $"OK: Avalonia GUI smoke test passed (4 tabs cycled, presets={vm.VisiblePresets.Count}, icons={vm.IconTiles.Count}, sequences={vm.SequencePresets.Count}, daemon={daemon.SizeBytes}B)");
+                            $"OK: Avalonia GUI smoke test passed (5 tabs cycled, presets={vm.VisiblePresets.Count}, icons={vm.IconTiles.Count}, sequences={vm.SequencePresets.Count}, languages={AppLocalization.SupportedLanguages.Length}, daemon={daemon.SizeBytes}B)");
                         SmokeUiExitCode = 0;
                         await Dispatcher.UIThread.InvokeAsync(() => desktop.Shutdown(0));
                     }
@@ -141,7 +149,31 @@ public sealed partial class App : Application
                     }
                 };
             }
+            else
+            {
+                mainWindow.Opened += async (_, _) =>
+                {
+                    if (settings.AutoProbeOnStartup)
+                    {
+                        await vm.ProbeAsync();
+                    }
+                    else
+                    {
+                        vm.ApplyIdleNoProbeState();
+                    }
+                };
+            }
         }
         base.OnFrameworkInitializationCompleted();
+    }
+
+    private void ApplyTheme(string? mode)
+    {
+        RequestedThemeVariant = (mode ?? "dark").ToLowerInvariant() switch
+        {
+            "light" => ThemeVariant.Light,
+            "system" => ThemeVariant.Default,
+            _ => ThemeVariant.Dark
+        };
     }
 }

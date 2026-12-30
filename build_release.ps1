@@ -88,10 +88,12 @@ $requiredWinUiAssets = @(
     'App.xbf',
     'MainWindow.xbf',
     'PS5DebugToast.WinUI.pri',
+    'Controls\ToasterMascotControl.xbf',
     'Styles\BrandResources.xbf',
     'Views\ConsoleHubPage.xbf',
     'Views\PresetDeckPage.xbf',
     'Views\SequenceDirectorPage.xbf',
+    'Views\SettingsPage.xbf',
     'Views\ToastStudioPage.xbf'
 )
 foreach ($rel in $requiredWinUiAssets) {
@@ -146,7 +148,7 @@ for ($i = 0; $i -lt 30; $i++) {
     Start-Sleep -Milliseconds 100
 }
 Start-Sleep -Milliseconds 200
-Write-Host "OK: Staged Windows bundle launched and passed 4-tab smoke test" -ForegroundColor Green
+Write-Host "OK: Staged Windows bundle launched and passed 5-tab smoke test" -ForegroundColor Green
 
 $winZip = Join-Path $dist "PS5DebugToast-V$Version-win-x64.zip"
 Compress-Archive -Path (Join-Path $winStage '*') -DestinationPath $winZip -CompressionLevel Optimal -Force

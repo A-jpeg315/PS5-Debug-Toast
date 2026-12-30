@@ -19,8 +19,8 @@ internal static class Program
                     Usage:
                       ps5debugtoast-desktop              Launch GUI
                       ps5debugtoast-desktop --check      Verify core guards, sidecar ELFs & catalogs
-                      ps5debugtoast-desktop --smoke-ui        Open window, cycle all 4 tabs & exit (CI/sandbox check)
-                      ps5debugtoast-desktop --dump-ui <dir>   Render offline demo screenshots of all 4 tabs & exit
+                      ps5debugtoast-desktop --smoke-ui        Open window, cycle all 5 tabs & exit (CI/sandbox check)
+                      ps5debugtoast-desktop --dump-ui <dir>   Render offline demo screenshots of all 5 tabs & exit
                       ps5debugtoast-desktop --version         Print version
                       ps5debugtoast-desktop --help            Show this help
                     """);

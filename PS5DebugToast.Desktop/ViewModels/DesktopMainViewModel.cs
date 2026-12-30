@@ -1,5 +1,7 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.Globalization;
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
@@ -7,8 +9,35 @@ using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using PS5DebugToast.Core;
+using PS5DebugToast.Desktop.Controls;
+using PS5DebugToast.Desktop.Services;
 
 namespace PS5DebugToast.Desktop.ViewModels;
+
+public sealed partial class DesktopThemeOption : ObservableObject
+{
+    public string Key { get; }
+    [ObservableProperty] public partial string Label { get; set; }
+    public DesktopThemeOption(string key, string label) { Key = key; Label = label; }
+    public override string ToString() => Label;
+}
+
+public sealed record DesktopTextScaleOption(int Percent, string Label)
+{
+    public override string ToString() => Label;
+}
+
+public enum DesktopDaemonState
+{
+    Unknown,
+    Busy,
+    Active,
+    ReadyToDeploy,
+    PushedUnverified,
+    GenericListener,
+    Failed,
+    Offline
+}
 
 public static class BrushHelper
 {
@@ -210,11 +239,28 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     private readonly List<PresetItem> _customPresets = [];
     private readonly List<SequencePreset> _customSequences = [];
     private readonly List<string> _logLines = [];
+    private readonly Lock _logLock = new();
+    private CancellationTokenSource? _probeCts;
+    private long _probeGeneration;
+    private ConsoleHealthReport? _lastHealth;
+    private string _activeDaemonVersion = string.Empty;
     private PresetItem? _editingPreset;
     private CancellationTokenSource? _seqCts;
     private bool _isInitializing = true;
 
+    public DesktopLocService Loc { get; } = new();
     public AppSettings Settings { get; }
+    public ObservableCollection<LanguageOption> Languages { get; } = new(AppLocalization.SupportedLanguages);
+    public ObservableCollection<DesktopThemeOption> ThemeOptions { get; } = [];
+    public ObservableCollection<DesktopTextScaleOption> TextScaleOptions { get; } =
+    [
+        new(100, "100%"),
+        new(115, "115%"),
+        new(130, "130%")
+    ];
+
+    public event Action<string>? ThemeChanged;
+    public event Action<bool>? HighContrastFocusChanged;
 
     public ObservableCollection<DesktopCategoryVm> Categories { get; } = [];
     public ObservableCollection<DesktopPresetCardVm> VisiblePresets { get; } = [];
@@ -265,6 +311,35 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     [ObservableProperty] public partial bool IsBusy { get; set; }
     [ObservableProperty] public partial bool IsLogOpen { get; set; }
     [ObservableProperty] public partial string LogText { get; set; } = string.Empty;
+    [ObservableProperty] public partial int LogCount { get; set; }
+    public string LogButtonLabel => LogCount > 0 ? Loc.Format("LogWithCount", LogCount) : Loc["Log"];
+
+    // Clear Active ELF Banner & Toaster Mascot State
+    [ObservableProperty] public partial DesktopDaemonState DaemonState { get; set; } = DesktopDaemonState.Unknown;
+    [ObservableProperty] public partial DesktopToasterState ToasterState { get; set; } = DesktopToasterState.Sleeping;
+    [ObservableProperty] public partial int ToasterPopNonce { get; set; }
+    [ObservableProperty] public partial string ToasterStatusChip { get; set; } = "Sleeping · Idle";
+    [ObservableProperty] public partial string ActiveElfHeadline { get; set; } = "Checking PS5 connection...";
+    [ObservableProperty] public partial string ActiveElfSubline { get; set; } = "Run Re-Probe or Deploy to PS5 to verify whether ps5_toastd.elf is active.";
+    [ObservableProperty] public partial string LastProbedText { get; set; } = "Not checked yet";
+    [ObservableProperty] public partial string BusyStatusText { get; set; } = string.Empty;
+
+    [ObservableProperty] public partial IBrush ConnectionPillBgBrush { get; set; } = BrushHelper.FromHex("#FF141C2B");
+    [ObservableProperty] public partial IBrush ConnectionPillBorderBrush { get; set; } = BrushHelper.TintFromHex("#FFFFFF", 0x1F);
+    [ObservableProperty] public partial IBrush ConnectionTextBrush { get; set; } = BrushHelper.FromHex("#FFF1F5F9");
+    [ObservableProperty] public partial IBrush BannerBgBrush { get; set; } = BrushHelper.FromHex("#FF141C2B");
+    [ObservableProperty] public partial IBrush BannerBorderBrush { get; set; } = BrushHelper.TintFromHex("#FFFFFF", 0x1F);
+    [ObservableProperty] public partial IBrush BannerAccentBrush { get; set; } = BrushHelper.FromHex("#FFA8B6C9");
+
+    // Language & Accessibility Settings
+    [ObservableProperty] public partial string SelectedLanguage { get; set; } = "en";
+    [ObservableProperty] public partial string SelectedThemeMode { get; set; } = "dark";
+    [ObservableProperty] public partial bool ReduceMotion { get; set; }
+    [ObservableProperty] public partial int TextScalePercent { get; set; } = 100;
+    [ObservableProperty] public partial double ContentFontSize { get; set; } = 14.0;
+    [ObservableProperty] public partial bool HighContrastFocus { get; set; }
+    [ObservableProperty] public partial bool ShowKeyboardHints { get; set; } = true;
+    [ObservableProperty] public partial bool AutoProbeOnStartup { get; set; } = true;
 
     // Daemon live telemetry
     [ObservableProperty] public partial bool HasDaemonTelemetry { get; set; }
@@ -363,12 +438,31 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     public bool IsStudioTab => ActiveTabIndex == 1;
     public bool IsSequencesTab => ActiveTabIndex == 2;
     public bool IsHubTab => ActiveTabIndex == 3;
+    public bool IsSettingsTab => ActiveTabIndex == 4;
     public string PreviewDisplayTitle => string.IsNullOrWhiteSpace(StudioTitle) ? "Notification Title" : StudioTitle;
     public string PreviewDisplaySubtitle => string.IsNullOrWhiteSpace(StudioSubtitle) ? "Subtitle preview appears here" : StudioSubtitle;
 
     public DesktopMainViewModel(AppSettings settings)
     {
         Settings = settings;
+        SelectedLanguage = AppLocalization.NormalizeLanguage(settings.Language);
+        Loc.SetLanguage(SelectedLanguage, notifyEvenIfSame: true);
+
+        SelectedThemeMode = settings.ThemeMode is "dark" or "light" or "system" ? settings.ThemeMode : "dark";
+        ReduceMotion = settings.ReduceMotion;
+        TextScalePercent = settings.TextScalePercent is 100 or 115 or 130 ? settings.TextScalePercent : 100;
+        ContentFontSize = 14.0 * TextScalePercent / 100.0;
+        HighContrastFocus = settings.HighContrastFocus;
+        ShowKeyboardHints = settings.ShowKeyboardHints;
+        AutoProbeOnStartup = settings.AutoProbeOnStartup;
+
+        RebuildThemeLabels();
+        Loc.LanguageChanged += _ =>
+        {
+            RebuildThemeLabels();
+            RefreshLocalizedLabels();
+        };
+
         SelectedHost = settings.SelectedConsoleHost;
         SelectedConsoleName = settings.SelectedConsoleName;
         TransportMode = settings.TransportMode;
@@ -387,11 +481,281 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         foreach (string cat in PresetCatalog.Categories) Categories.Add(new DesktopCategoryVm(cat, 0, cat == ActiveCategory));
         ReloadSequences(0);
 
+        StatusBannerText = Loc["Ready"];
+        ConnectionBadge = string.IsNullOrWhiteSpace(SelectedHost) ? Loc["StatusEnterIp"] : Loc["StatusOffline"];
+        DaemonBadge = Loc["BadgeOffline"];
+        ToasterStatusChip = Loc["ToasterSleeping"];
+
         RefreshPreviewIcon();
         UpdateTrophyTierFromText();
         RefreshPresetDeck();
         _isInitializing = false;
         Log($"PS5 Debug Toast Desktop V1.0.1 ready · {DaemonElfSummary}");
+    }
+
+    private void RebuildThemeLabels()
+    {
+        if (ThemeOptions.Count == 0)
+        {
+            ThemeOptions.Add(new DesktopThemeOption("dark", Loc["ThemeDark"]));
+            ThemeOptions.Add(new DesktopThemeOption("light", Loc["ThemeLight"]));
+            ThemeOptions.Add(new DesktopThemeOption("system", Loc["ThemeSystem"]));
+            return;
+        }
+        ThemeOptions[0].Label = Loc["ThemeDark"];
+        ThemeOptions[1].Label = Loc["ThemeLight"];
+        ThemeOptions[2].Label = Loc["ThemeSystem"];
+    }
+
+    private void RefreshLocalizedLabels()
+    {
+        OnPropertyChanged(nameof(LogButtonLabel));
+        ConnectionBadge = DaemonState switch
+        {
+            DesktopDaemonState.Active => Loc.Format("StatusConnectedElf", !string.IsNullOrEmpty(_activeDaemonVersion) ? _activeDaemonVersion : "?"),
+            DesktopDaemonState.GenericListener => Loc.Format("StatusConnectedNotify", TcpNotifyPort),
+            DesktopDaemonState.ReadyToDeploy => Loc["StatusPs5OnlineNoElf"],
+            DesktopDaemonState.Busy => Loc["BadgeDeploying"],
+            DesktopDaemonState.Failed => string.IsNullOrWhiteSpace(SelectedHost) ? Loc["StatusEnterIp"] : Loc["StatusInvalidIp"],
+            _ => string.IsNullOrWhiteSpace(SelectedHost) ? Loc["StatusEnterIp"] : Loc["StatusOffline"]
+        };
+        DaemonBadge = DaemonState switch
+        {
+            DesktopDaemonState.Active => Loc.Format("BadgeElfActive", !string.IsNullOrEmpty(_activeDaemonVersion) ? _activeDaemonVersion : "?"),
+            DesktopDaemonState.ReadyToDeploy => Loc["BadgeElfNotActive"],
+            DesktopDaemonState.Busy => Loc["BadgeDeploying"],
+            DesktopDaemonState.Failed => Loc["BadgeDeployFailed"],
+            _ => Loc["BadgeOffline"]
+        };
+        ToasterStatusChip = ToasterState switch
+        {
+            DesktopToasterState.Cooking => Loc["ToasterCooking"],
+            DesktopToasterState.Popped => Loc["ToasterPopped"],
+            DesktopToasterState.Burnt => Loc["ToasterBurnt"],
+            _ => Loc["ToasterSleeping"]
+        };
+    }
+
+    partial void OnLogCountChanged(int value) => OnPropertyChanged(nameof(LogButtonLabel));
+
+    partial void OnSelectedLanguageChanged(string value)
+    {
+        string norm = AppLocalization.NormalizeLanguage(value);
+        if (norm != value) { SelectedLanguage = norm; return; }
+        bool actuallyChanged = !string.Equals(Loc.CurrentLanguage, norm, StringComparison.Ordinal);
+        Settings.Language = norm;
+        Loc.SetLanguage(norm, notifyEvenIfSame: true);
+        if (!_isInitializing && actuallyChanged)
+        {
+            PersistSettings();
+            LanguageOption opt = AppLocalization.GetLanguageOption(norm);
+            StatusBannerText = Loc.Format("LanguageChangedBannerMsg", opt.NativeName);
+            Log($"Language switched to {opt.EnglishName} ({opt.Code})");
+        }
+    }
+
+    partial void OnSelectedThemeModeChanged(string value)
+    {
+        string norm = value is "dark" or "light" or "system" ? value : "dark";
+        if (norm != value) { SelectedThemeMode = norm; return; }
+        Settings.ThemeMode = norm;
+        ThemeChanged?.Invoke(norm);
+        ApplyStateBrushes(DaemonState);
+        if (!_isInitializing) PersistSettings();
+    }
+
+    partial void OnReduceMotionChanged(bool value)
+    {
+        Settings.ReduceMotion = value;
+        if (!_isInitializing) PersistSettings();
+    }
+
+    partial void OnTextScalePercentChanged(int value)
+    {
+        int snapped = value >= 123 ? 130 : (value >= 108 ? 115 : 100);
+        if (snapped != value) { TextScalePercent = snapped; return; }
+        Settings.TextScalePercent = snapped;
+        ContentFontSize = 14.0 * snapped / 100.0;
+        if (!_isInitializing) PersistSettings();
+    }
+
+    partial void OnHighContrastFocusChanged(bool value)
+    {
+        Settings.HighContrastFocus = value;
+        HighContrastFocusChanged?.Invoke(value);
+        if (!_isInitializing) PersistSettings();
+    }
+
+    partial void OnShowKeyboardHintsChanged(bool value)
+    {
+        Settings.ShowKeyboardHints = value;
+        if (!_isInitializing)
+        {
+            RefreshPresetDeck();
+            PersistSettings();
+        }
+    }
+
+    partial void OnAutoProbeOnStartupChanged(bool value)
+    {
+        Settings.AutoProbeOnStartup = value;
+        if (!_isInitializing) PersistSettings();
+    }
+
+    [RelayCommand]
+    public void ResetSettingsDefaults()
+    {
+        bool prevSuppress = SuppressPersistence;
+        SuppressPersistence = true;
+        try
+        {
+            SelectedLanguage = "en";
+            SelectedThemeMode = "dark";
+            ReduceMotion = false;
+            TextScalePercent = 100;
+            HighContrastFocus = false;
+            ShowKeyboardHints = true;
+            AutoProbeOnStartup = true;
+        }
+        finally
+        {
+            SuppressPersistence = prevSuppress;
+        }
+        RefreshPresetDeck();
+        PersistSettings();
+        StatusBannerText = Loc["SettingsResetBannerMsg"];
+        Log("Settings & Accessibility restored to defaults.");
+    }
+
+    private void ApplyStateBrushes(DesktopDaemonState state)
+    {
+        bool isLight = SelectedThemeMode == "light";
+        switch (state)
+        {
+            case DesktopDaemonState.Active:
+                BannerAccentBrush = BrushHelper.FromHex(isLight ? "#FF15803D" : "#FF22C55E");
+                BannerBgBrush = BrushHelper.FromHex(isLight ? "#1A15803D" : "#2622C55E");
+                BannerBorderBrush = BrushHelper.FromHex(isLight ? "#6615803D" : "#8022C55E");
+                ConnectionDotBrush = BannerAccentBrush;
+                ConnectionTextBrush = BannerAccentBrush;
+                ConnectionPillBgBrush = BannerBgBrush;
+                ConnectionPillBorderBrush = BannerBorderBrush;
+                break;
+            case DesktopDaemonState.ReadyToDeploy:
+            case DesktopDaemonState.Busy:
+                BannerAccentBrush = BrushHelper.FromHex(isLight ? "#FF005EB0" : "#FF60AEFF");
+                BannerBgBrush = BrushHelper.FromHex(isLight ? "#180070D1" : "#290070D1");
+                BannerBorderBrush = BrushHelper.FromHex(isLight ? "#660070D1" : "#802E8BFF");
+                ConnectionDotBrush = BrushHelper.FromHex(isLight ? "#FF0070D1" : "#FF2E8BFF");
+                ConnectionTextBrush = BannerAccentBrush;
+                ConnectionPillBgBrush = BannerBgBrush;
+                ConnectionPillBorderBrush = BannerBorderBrush;
+                break;
+            case DesktopDaemonState.GenericListener:
+            case DesktopDaemonState.PushedUnverified:
+                BannerAccentBrush = BrushHelper.FromHex(isLight ? "#FFB45309" : "#FFF59E0B");
+                BannerBgBrush = BrushHelper.FromHex(isLight ? "#1AB45309" : "#26F59E0B");
+                BannerBorderBrush = BrushHelper.FromHex(isLight ? "#66B45309" : "#80F59E0B");
+                ConnectionDotBrush = BannerAccentBrush;
+                ConnectionTextBrush = BannerAccentBrush;
+                ConnectionPillBgBrush = BannerBgBrush;
+                ConnectionPillBorderBrush = BannerBorderBrush;
+                break;
+            case DesktopDaemonState.Failed:
+                BannerAccentBrush = BrushHelper.FromHex(isLight ? "#FFB91C1C" : "#FFEF4444");
+                BannerBgBrush = BrushHelper.FromHex(isLight ? "#1AB91C1C" : "#29EF4444");
+                BannerBorderBrush = BrushHelper.FromHex(isLight ? "#66B91C1C" : "#80EF4444");
+                ConnectionDotBrush = BannerAccentBrush;
+                ConnectionTextBrush = BannerAccentBrush;
+                ConnectionPillBgBrush = BannerBgBrush;
+                ConnectionPillBorderBrush = BannerBorderBrush;
+                break;
+            default:
+                BannerAccentBrush = BrushHelper.FromHex(isLight ? "#FF475569" : "#FFA8B6C9");
+                BannerBgBrush = BrushHelper.FromHex(isLight ? "#FFFFFFFF" : "#FF141C2B");
+                BannerBorderBrush = BrushHelper.FromHex(isLight ? "#1F0F172A" : "#1FFFFFFF");
+                ConnectionDotBrush = BrushHelper.FromHex(isLight ? "#FF64748B" : "#FF708096");
+                ConnectionTextBrush = BrushHelper.FromHex(isLight ? "#FF0F172A" : "#FFF1F5F9");
+                ConnectionPillBgBrush = BannerBgBrush;
+                ConnectionPillBorderBrush = BannerBorderBrush;
+                break;
+        }
+    }
+
+    public void ApplyIdleNoProbeState()
+    {
+        DaemonState = DesktopDaemonState.Unknown;
+        ApplyStateBrushes(DaemonState);
+        ConnectionBadge = string.IsNullOrWhiteSpace(SelectedHost) ? Loc["StatusEnterIp"] : Loc["StatusOffline"];
+        DaemonBadge = Loc["BadgeOffline"];
+        ActiveElfHeadline = "Auto-probe paused on startup";
+        ActiveElfSubline = "Click Re-Probe or Deploy to PS5 to check connection status.";
+        ToasterState = DesktopToasterState.Sleeping;
+        ToasterStatusChip = Loc["ToasterSleeping"];
+        StatusBannerText = Loc["Ready"];
+    }
+
+    public void CommitHostAndProbe(string? rawHost, bool forceProbe = false)
+    {
+        string trimmed = (rawHost ?? string.Empty).Trim();
+        string previous = (SelectedHost ?? string.Empty).Trim();
+        bool changed = !string.Equals(trimmed, previous, StringComparison.OrdinalIgnoreCase);
+        if (changed) SelectedHost = trimmed;
+        if (changed || forceProbe || DaemonState is DesktopDaemonState.Unknown or DesktopDaemonState.Offline or DesktopDaemonState.Failed)
+        {
+            _ = ProbeAsync();
+        }
+    }
+
+    public string BuildDiagnosticReport()
+    {
+        PayloadFileInfo? elf = PayloadLocator.TryLoadDaemonElf();
+        CultureInfo inv = CultureInfo.InvariantCulture;
+        var sb = new StringBuilder();
+        sb.AppendLine("=== PS5 Debug Toast Diagnostics (Linux/Desktop) ===");
+        sb.AppendLine(inv, $"Captured: {DateTimeOffset.Now:O}");
+        sb.AppendLine("App Version: V1.0.1 (Avalonia Desktop)");
+        sb.AppendLine(inv, $"Language: {SelectedLanguage} | Theme: {SelectedThemeMode} | TextScale: {TextScalePercent}% | ReduceMotion: {ReduceMotion}");
+        sb.AppendLine(inv, $"Target Host: {(string.IsNullOrWhiteSpace(SelectedHost) ? "(empty)" : SelectedHost)}");
+        sb.AppendLine(inv, $"Console Name: {(string.IsNullOrWhiteSpace(SelectedConsoleName) ? "(unknown)" : SelectedConsoleName)}");
+        sb.AppendLine(inv, $"Transport Mode: {TransportMode} | ELF Port: {ElfLoaderPort} | Notify/Daemon Port: {TcpNotifyPort}");
+        sb.AppendLine(inv, $"Engine URL: {EngineUrl} | Allow LAN Engine: {AllowLanEngine}");
+        sb.AppendLine(inv, $"Sidecar ELF: {(elf != null ? $"{elf.FileName} ({elf.SizeFormatted}, SHA-256={elf.ShortSha256}..., Path={elf.FullPath})" : "MISSING")}");
+        sb.AppendLine(inv, $"UI State: {DaemonState} | Pill='{ConnectionBadge}' | IsProbing={IsProbing} | Busy={IsBusy} | DaemonBadge='{DaemonBadge}'");
+        sb.AppendLine(inv, $"Active ELF: {ActiveElfHeadline} — {ActiveElfSubline}");
+        sb.AppendLine(inv, $"Last Probed: {LastProbedText}");
+        sb.AppendLine(inv, $"Daemon Telemetry: FW={DaemonFirmwareText} | PID={DaemonPidText} | RestMode={DaemonRestModeText} | Resumes={DaemonResumesText} | kstuff={DaemonKstuffText} | Gate={DaemonKstuffGateText} | ShadowMount={DaemonShadowMountText}");
+        sb.AppendLine();
+        sb.AppendLine("--- Service Health Matrix ---");
+        if (_lastHealth != null)
+        {
+            foreach (ServiceProbeResult s in _lastHealth.Services)
+            {
+                sb.AppendLine(inv, $"  [{(s.Online ? "OPEN" : "DOWN")}] {s.Label} ({s.PortText}): {s.StatusText} — {s.Detail}");
+            }
+            if (_lastHealth.Diagnostics.Count > 0)
+            {
+                sb.AppendLine("Probe Diagnostics:");
+                foreach (string d in _lastHealth.Diagnostics)
+                {
+                    sb.AppendLine(inv, $"  - {d}");
+                }
+            }
+        }
+        else
+        {
+            sb.AppendLine("  (No completed health report yet)");
+        }
+        sb.AppendLine();
+        sb.AppendLine("--- Recent Activity Log ---");
+        lock (_logLock)
+        {
+            foreach (string line in _logLines.TakeLast(60))
+            {
+                sb.AppendLine(line);
+            }
+        }
+        return sb.ToString();
     }
 
     private void ReloadSequences(int selectIndex)
@@ -413,6 +777,7 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(IsStudioTab));
         OnPropertyChanged(nameof(IsSequencesTab));
         OnPropertyChanged(nameof(IsHubTab));
+        OnPropertyChanged(nameof(IsSettingsTab));
     }
 
     partial void OnSearchTextChanged(string value) => RefreshPresetDeck();
@@ -575,9 +940,9 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         SettingsStore.SaveSettings(Settings);
     }
 
-    [RelayCommand] public void SelectTab(string indexStr) { if (int.TryParse(indexStr, out int i)) ActiveTabIndex = Math.Clamp(i, 0, 3); }
+    [RelayCommand] public void SelectTab(string indexStr) { if (int.TryParse(indexStr, out int i)) ActiveTabIndex = Math.Clamp(i, 0, 4); }
     [RelayCommand] public void ToggleLog() => IsLogOpen = !IsLogOpen;
-    [RelayCommand] public void ClearLog() { _logLines.Clear(); LogText = string.Empty; }
+    [RelayCommand] public void ClearLog() { lock (_logLock) { _logLines.Clear(); LogCount = 0; LogText = string.Empty; } }
 
     [RelayCommand]
     public void SelectCategory(DesktopCategoryVm? cat)
@@ -1052,41 +1417,85 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     [RelayCommand]
     public async Task ProbeAsync()
     {
-        if (IsProbing) return;
-        string host = SelectedHost;
+        long myGen = Interlocked.Increment(ref _probeGeneration);
+        CancellationTokenSource? prev = Interlocked.Exchange(ref _probeCts, null);
+        if (prev != null)
+        {
+            try { prev.Cancel(); } catch { }
+            prev.Dispose();
+        }
+        var cts = new CancellationTokenSource();
+        Interlocked.Exchange(ref _probeCts, cts);
+        CancellationToken ct = cts.Token;
+
+        string host = (SelectedHost ?? string.Empty).Trim();
         int elfPort = ElfLoaderPort;
         int notifyPort = TcpNotifyPort;
         string engineUrl = EngineUrl;
         bool allowLan = AllowLanEngine;
-        if (string.IsNullOrWhiteSpace(host))
-        {
-            PostUi(() =>
-            {
-                ConnectionBadge = "Enter PS5 IP";
-                HealthSummary = "Enter your PS5 IP or run Scan LAN below.";
-            });
-            return;
-        }
+
         PostUi(() =>
         {
             IsProbing = true;
-            ConnectionBadge = "Probing...";
+            ConnectionBadge = Loc["StatusProbing"];
         });
         try
         {
             ConsoleHealthReport report = await Ps5LanDiscovery
-                .ProbeConsoleHealthAsync(host, elfPort, notifyPort, engineUrl, allowLan)
+                .ProbeConsoleHealthAsync(host, elfPort, notifyPort, engineUrl, allowLan, ct)
                 .ConfigureAwait(false);
+            if (ct.IsCancellationRequested || myGen != Volatile.Read(ref _probeGeneration)) return;
+
             PostUi(() =>
             {
-                ConnectionBadge = report.RecommendedTransport;
+                if (myGen != Volatile.Read(ref _probeGeneration)) return;
+                _lastHealth = report;
+                LastProbedText = $"Checked {DateTime.Now:HH:mm:ss}";
                 HealthSummary = report.Summary;
                 HealthServices.Clear();
                 foreach (ServiceProbeResult s in report.Services) HealthServices.Add(new DesktopServiceProbeVm(s));
-                if (report.DaemonOnline)
+                if (string.IsNullOrWhiteSpace(host))
                 {
-                    DaemonBadge = $"Live v{report.DaemonVersion}";
-                    ConnectionDotBrush = BrushHelper.FromHex("#FF22C55E");
+                    HasDaemonTelemetry = false;
+                    HasDaemonConflicts = false;
+                    DaemonState = DesktopDaemonState.Offline;
+                    ConnectionBadge = Loc["StatusEnterIp"];
+                    DaemonBadge = Loc["BadgeOffline"];
+                    ActiveElfHeadline = "No PS5 IP configured";
+                    ActiveElfSubline = "Enter your PS5 IP in the top bar or click Scan LAN below.";
+                    ToasterState = DesktopToasterState.Sleeping;
+                    ToasterStatusChip = Loc["ToasterSleeping"];
+                    PreviewFidelityBadge = "Enter PS5 IP";
+                    IsPreviewFallbackWarning = true;
+                }
+                else if (!string.IsNullOrEmpty(report.HostValidationError))
+                {
+                    HasDaemonTelemetry = false;
+                    HasDaemonConflicts = false;
+                    DaemonState = DesktopDaemonState.Failed;
+                    ConnectionBadge = Loc["StatusInvalidIp"];
+                    DaemonBadge = Loc["BadgeDeployFailed"];
+                    ActiveElfHeadline = "Invalid PS5 address";
+                    ActiveElfSubline = report.HostValidationError;
+                    ToasterState = DesktopToasterState.Burnt;
+                    ToasterStatusChip = Loc["ToasterBurnt"];
+                    PreviewFidelityBadge = "Invalid Host";
+                    IsPreviewFallbackWarning = true;
+                }
+                else if (report.DaemonOnline)
+                {
+                    string ver = string.IsNullOrWhiteSpace(report.DaemonVersion) ? "?" : report.DaemonVersion;
+                    _activeDaemonVersion = ver;
+                    DaemonState = DesktopDaemonState.Active;
+                    ConnectionBadge = Loc.Format("StatusConnectedElf", ver);
+                    DaemonBadge = Loc.Format("BadgeElfActive", ver);
+                    ActiveElfHeadline = $"ps5_toastd.elf is ACTIVE (v{ver})";
+                    ActiveElfSubline = report.DaemonInteractive
+                        ? $"Connected to {host}:{notifyPort} · Native icons + Interactive buttons · FW {(string.IsNullOrEmpty(report.DaemonFwVersion) ? "unknown" : report.DaemonFwVersion)}"
+                        : $"Connected to {host}:{notifyPort} · Native Orbis icons · FW {(string.IsNullOrEmpty(report.DaemonFwVersion) ? "unknown" : report.DaemonFwVersion)}";
+                    ToasterState = DesktopToasterState.Popped;
+                    ToasterPopNonce++;
+                    ToasterStatusChip = Loc["ToasterPopped"];
                     PreviewFidelityBadge = report.DaemonInteractive
                         ? $"Daemon :{notifyPort} · Native + Interactive"
                         : $"Daemon :{notifyPort} · Native Icons";
@@ -1096,12 +1505,38 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
                         report.DaemonResumes, report.DaemonKstuffLoaded, report.DaemonKstuffResumeGate,
                         report.DaemonShadowMountLoaded, report.DaemonCompanions, report.DaemonConflicts);
                 }
-                else if (report.Elf9021Open || report.Elf9020Open)
+                else if (report.Notify6969Open)
                 {
                     HasDaemonTelemetry = false;
                     HasDaemonConflicts = false;
-                    DaemonBadge = "Ready to Deploy";
-                    ConnectionDotBrush = BrushHelper.FromHex("#FF2E8BFF");
+                    DaemonState = DesktopDaemonState.GenericListener;
+                    ConnectionBadge = Loc.Format("StatusConnectedNotify", notifyPort);
+                    DaemonBadge = "No ELF · Generic";
+                    ActiveElfHeadline = $"TCP :{notifyPort} open — no ps5_toastd.elf active";
+                    ActiveElfSubline = "A generic listener answered TCP connect, not ps5_toastd.elf. Deploy ps5_toastd.elf for native icons & interactive buttons.";
+                    if (ToasterState != DesktopToasterState.Burnt)
+                    {
+                        ToasterState = DesktopToasterState.Sleeping;
+                        ToasterStatusChip = Loc["ToasterSleeping"];
+                    }
+                    PreviewFidelityBadge = "Generic Listener (No ELF)";
+                    IsPreviewFallbackWarning = true;
+                }
+                else if (report.ElfPrimaryOpen || report.Elf9021Open || report.Elf9020Open)
+                {
+                    HasDaemonTelemetry = false;
+                    HasDaemonConflicts = false;
+                    int openPort = report.Elf9021Open ? 9021 : (report.ElfPrimaryOpen ? elfPort : 9020);
+                    DaemonState = DesktopDaemonState.ReadyToDeploy;
+                    ConnectionBadge = Loc["StatusPs5OnlineNoElf"];
+                    DaemonBadge = Loc["BadgeElfNotActive"];
+                    ActiveElfHeadline = "PS5 Online — No .elf Active";
+                    ActiveElfSubline = $"elfldr is listening on {host}:{openPort}, but ps5_toastd.elf is not running on :{notifyPort}. Click Deploy to PS5 to activate it.";
+                    if (ToasterState != DesktopToasterState.Burnt)
+                    {
+                        ToasterState = DesktopToasterState.Sleeping;
+                        ToasterStatusChip = Loc["ToasterSleeping"];
+                    }
                     PreviewFidelityBadge = "ELF · Native cxml:// Icons";
                     IsPreviewFallbackWarning = false;
                 }
@@ -1109,8 +1544,16 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
                 {
                     HasDaemonTelemetry = false;
                     HasDaemonConflicts = false;
-                    DaemonBadge = "Offline";
-                    ConnectionDotBrush = BrushHelper.FromHex("#FFF59E0B");
+                    DaemonState = DesktopDaemonState.Offline;
+                    ConnectionBadge = Loc["StatusBridgeOnly"];
+                    DaemonBadge = "Bridge Only";
+                    ActiveElfHeadline = "PS5Upload bridge only — No .elf Active";
+                    ActiveElfSubline = $"Direct PS5 ports on {host} are closed. PS5Upload v{report.Ps5UploadVersion} is available as text-only fallback.";
+                    if (ToasterState != DesktopToasterState.Burnt)
+                    {
+                        ToasterState = DesktopToasterState.Sleeping;
+                        ToasterStatusChip = Loc["ToasterSleeping"];
+                    }
                     PreviewFidelityBadge = "Text-Only (Bridge Fallback)";
                     IsPreviewFallbackWarning = true;
                 }
@@ -1118,21 +1561,54 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
                 {
                     HasDaemonTelemetry = false;
                     HasDaemonConflicts = false;
-                    DaemonBadge = "Offline";
-                    ConnectionDotBrush = BrushHelper.FromHex("#FFEF4444");
+                    DaemonState = DesktopDaemonState.Offline;
+                    ConnectionBadge = Loc["StatusOffline"];
+                    DaemonBadge = Loc["BadgeOffline"];
+                    ActiveElfHeadline = "Console Offline — No .elf Active";
+                    ActiveElfSubline = $"No PS5 services reachable on {host}. Power on PS5 with elfldr (:{elfPort}) active, or check your IP / firewall.";
+                    if (ToasterState != DesktopToasterState.Burnt)
+                    {
+                        ToasterState = DesktopToasterState.Sleeping;
+                        ToasterStatusChip = Loc["ToasterSleeping"];
+                    }
                     PreviewFidelityBadge = "Offline (Unverified)";
                     IsPreviewFallbackWarning = true;
                 }
-                Log($"PROBE {host} -> {report.Summary}");
+                ApplyStateBrushes(DaemonState);
+                Log($"PROBE {(string.IsNullOrEmpty(host) ? "(empty)" : host)} -> {report.Summary}");
+                foreach (string d in report.Diagnostics)
+                {
+                    Log($"  • {d}");
+                }
             });
         }
+        catch (OperationCanceledException) { }
         catch (Exception ex)
         {
-            PostUi(() => { ConnectionBadge = "Probe error"; StatusBannerText = ex.Message; });
+            PostUi(() =>
+            {
+                if (myGen != Volatile.Read(ref _probeGeneration)) return;
+                DaemonState = DesktopDaemonState.Failed;
+                ApplyStateBrushes(DaemonState);
+                ConnectionBadge = Loc["StatusProbeError"];
+                ActiveElfHeadline = "Probe failed";
+                ActiveElfSubline = ex.Message;
+                ToasterState = DesktopToasterState.Burnt;
+                ToasterStatusChip = Loc["ToasterBurnt"];
+                StatusBannerText = ex.Message;
+            });
         }
         finally
         {
-            PostUi(() => IsProbing = false);
+            if (myGen == Volatile.Read(ref _probeGeneration))
+            {
+                PostUi(() => IsProbing = false);
+            }
+            if (ReferenceEquals(Volatile.Read(ref _probeCts), cts))
+            {
+                Interlocked.CompareExchange(ref _probeCts, null, cts);
+                cts.Dispose();
+            }
         }
     }
 
@@ -1140,21 +1616,113 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     public async Task DeployDaemonAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
-        DaemonBadge = "Deploying...";
+        PostUi(() =>
+        {
+            IsBusy = true;
+            DaemonState = DesktopDaemonState.Busy;
+            ApplyStateBrushes(DaemonState);
+            DaemonBadge = Loc["BadgeDeploying"];
+            ActiveElfHeadline = $"Deploying ps5_toastd.elf to {SelectedHost}...";
+            ActiveElfSubline = $"Sending payload to :{ElfLoaderPort} and verifying daemon on :{TcpNotifyPort}...";
+            BusyStatusText = "Starting deploy...";
+            ToasterState = DesktopToasterState.Cooking;
+            ToasterStatusChip = Loc["ToasterCooking"];
+        });
+        var cookSw = Stopwatch.StartNew();
         try
         {
-            ToastResult res = await Ps5ToastDaemonClient.DeployDaemonElfAsync(SelectedHost, ElfLoaderPort, TcpNotifyPort).ConfigureAwait(false);
-            Dispatcher.UIThread.Post(() =>
+            ToastResult res = await Ps5ToastDaemonClient.DeployDaemonElfAsync(
+                SelectedHost, ElfLoaderPort, TcpNotifyPort, true,
+                msg => PostUi(() =>
+                {
+                    BusyStatusText = msg;
+                    Log($"DEPLOY · {msg}");
+                })).ConfigureAwait(false);
+            if (cookSw.ElapsedMilliseconds < 450)
             {
-                StatusBannerText = res.Ok ? (string.IsNullOrEmpty(res.IconWarning) ? res.RawBody : res.IconWarning) : res.Err;
-                Log(res.Ok ? $"DEPLOY OK {res.RawBody}" : $"DEPLOY FAIL {res.Err}");
+                await Task.Delay((int)(450 - cookSw.ElapsedMilliseconds)).ConfigureAwait(false);
+            }
+            if (res.Ok && res.VerifiedDaemon is { Online: true } live)
+            {
+                PostUi(() =>
+                {
+                    _activeDaemonVersion = string.IsNullOrWhiteSpace(live.Version) ? "?" : live.Version;
+                    DaemonState = DesktopDaemonState.Active;
+                    ApplyStateBrushes(DaemonState);
+                    DaemonBadge = Loc.Format("BadgeElfActive", live.Version);
+                    ConnectionBadge = Loc.Format("StatusConnectedElf", live.Version);
+                    ActiveElfHeadline = $"ps5_toastd.elf is ACTIVE (v{live.Version})";
+                    ActiveElfSubline = $"Connected to {SelectedHost}:{TcpNotifyPort} · Native icons + Interactive buttons · {live.LatencyMs} ms";
+                    ToasterState = DesktopToasterState.Popped;
+                    ToasterPopNonce++;
+                    ToasterStatusChip = Loc["ToasterPopped"];
+                    PreviewFidelityBadge = live.SupportsInteractive
+                        ? $"Daemon :{TcpNotifyPort} · Native + Interactive"
+                        : $"Daemon :{TcpNotifyPort} · Native Icons";
+                    IsPreviewFallbackWarning = false;
+                    ApplyTelemetry(
+                        live.FwVersion, live.Pid, live.RestMode, live.Resumes,
+                        live.KstuffLoaded, live.KstuffResumeGate, live.ShadowMountLoaded,
+                        live.Companions, live.Conflicts);
+                    StatusBannerText = string.IsNullOrEmpty(res.IconWarning) ? res.RawBody : res.IconWarning;
+                    Log($"DEPLOY OK {res.RawBody}");
+                });
+                await ProbeAsync().ConfigureAwait(false);
+            }
+            else if (res.Ok)
+            {
+                PostUi(() =>
+                {
+                    DaemonState = DesktopDaemonState.PushedUnverified;
+                    ApplyStateBrushes(DaemonState);
+                    DaemonBadge = "Pushed · Unverified";
+                    ActiveElfHeadline = "Payload sent — waiting for daemon reply";
+                    ActiveElfSubline = string.IsNullOrEmpty(res.IconWarning) ? res.RawBody : res.IconWarning;
+                    ToasterState = DesktopToasterState.Burnt;
+                    ToasterStatusChip = Loc["ToasterBurnt"];
+                    StatusBannerText = ActiveElfSubline;
+                    Log($"DEPLOY UNVERIFIED {StatusBannerText}");
+                });
+                await ProbeAsync().ConfigureAwait(false);
+            }
+            else
+            {
+                PostUi(() =>
+                {
+                    DaemonState = DesktopDaemonState.Failed;
+                    ApplyStateBrushes(DaemonState);
+                    DaemonBadge = Loc["BadgeDeployFailed"];
+                    ActiveElfHeadline = "Deploy failed";
+                    ActiveElfSubline = res.Err;
+                    ToasterState = DesktopToasterState.Burnt;
+                    ToasterStatusChip = Loc["ToasterBurnt"];
+                    StatusBannerText = res.Err;
+                    Log($"DEPLOY FAIL {res.Err}");
+                });
+            }
+        }
+        catch (Exception ex)
+        {
+            PostUi(() =>
+            {
+                DaemonState = DesktopDaemonState.Failed;
+                ApplyStateBrushes(DaemonState);
+                DaemonBadge = Loc["BadgeDeployFailed"];
+                ActiveElfHeadline = "Deploy error";
+                ActiveElfSubline = ex.Message;
+                ToasterState = DesktopToasterState.Burnt;
+                ToasterStatusChip = Loc["ToasterBurnt"];
+                StatusBannerText = ex.Message;
+                Log($"DEPLOY EXCEPTION {ex.Message}");
             });
-            await ProbeAsync().ConfigureAwait(false);
         }
         finally
         {
-            Dispatcher.UIThread.Post(() => IsBusy = false);
+            PostUi(() =>
+            {
+                IsBusy = false;
+                BusyStatusText = string.Empty;
+            });
         }
     }
 
@@ -1162,22 +1730,46 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     public async Task InstallToPayloadManagerAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
+        PostUi(() =>
+        {
+            IsBusy = true;
+            BusyStatusText = "Uploading to Payload Manager (:8084)...";
+            ToasterState = DesktopToasterState.Cooking;
+            ToasterStatusChip = Loc["ToasterCooking"];
+        });
+        var cookSw = Stopwatch.StartNew();
         try
         {
             ToastResult res = await Ps5ToastDaemonClient
                 .InstallToPayloadManagerAsync(SelectedHost, Ps5ToastDaemonClient.DefaultPayloadManagerPort)
                 .ConfigureAwait(false);
-            Dispatcher.UIThread.Post(() =>
+            if (cookSw.ElapsedMilliseconds < 400)
             {
+                await Task.Delay((int)(400 - cookSw.ElapsedMilliseconds)).ConfigureAwait(false);
+            }
+            PostUi(() =>
+            {
+                ToasterState = res.Ok ? DesktopToasterState.Popped : DesktopToasterState.Burnt;
+                if (res.Ok) ToasterPopNonce++;
+                ToasterStatusChip = res.Ok ? Loc["ToasterPopped"] : Loc["ToasterBurnt"];
                 StatusBannerText = res.Ok ? res.RawBody : res.Err;
                 Log(res.Ok ? $"PLDMGR OK {res.RawBody}" : $"PLDMGR FAIL {res.Err}");
             });
             await ProbeAsync().ConfigureAwait(false);
         }
+        catch (Exception ex)
+        {
+            PostUi(() =>
+            {
+                ToasterState = DesktopToasterState.Burnt;
+                ToasterStatusChip = Loc["ToasterBurnt"];
+                StatusBannerText = ex.Message;
+                Log($"PLDMGR EXCEPTION {ex.Message}");
+            });
+        }
         finally
         {
-            Dispatcher.UIThread.Post(() => IsBusy = false);
+            PostUi(() => { IsBusy = false; BusyStatusText = string.Empty; });
         }
     }
 
@@ -1207,9 +1799,16 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         SuppressPersistence = true;
         SelectedHost = "192.0.2.10";
         SelectedConsoleName = "PS5-Demo";
-        ConnectionBadge = "Daemon v1.0.1 (:6969)";
-        ConnectionDotBrush = BrushHelper.FromHex("#FF22C55E");
-        DaemonBadge = "Live v1.0.1";
+        _activeDaemonVersion = "1.0.1";
+        DaemonState = DesktopDaemonState.Active;
+        ApplyStateBrushes(DaemonState);
+        ConnectionBadge = Loc.Format("StatusConnectedElf", "1.0.1");
+        DaemonBadge = Loc.Format("BadgeElfActive", "1.0.1");
+        ActiveElfHeadline = "ps5_toastd.elf is ACTIVE (v1.0.1)";
+        ActiveElfSubline = "Connected to 192.0.2.10:6969 · Native icons + Interactive buttons · FW 14.40";
+        LastProbedText = "Checked 12:04:18";
+        ToasterState = DesktopToasterState.Popped;
+        ToasterStatusChip = Loc["ToasterPopped"];
         PreviewFidelityBadge = "Daemon :6969 · Native + Interactive";
         IsPreviewFallbackWarning = false;
         HealthSummary = "Daemon v1.0.1 live · Native icons + Interactive buttons";
@@ -1273,28 +1872,81 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     public async Task PingDaemonAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
+        PostUi(() =>
+        {
+            IsBusy = true;
+            BusyStatusText = $"Pinging {SelectedHost}:{TcpNotifyPort}...";
+            ToasterState = DesktopToasterState.Cooking;
+            ToasterStatusChip = Loc["ToasterCooking"];
+        });
+        var cookSw = Stopwatch.StartNew();
         try
         {
-            DaemonStatus ping = await Ps5ToastDaemonClient.PingAsync(SelectedHost, TcpNotifyPort).ConfigureAwait(false);
-            Dispatcher.UIThread.Post(() =>
+            DaemonStatus ping = await Ps5ToastDaemonClient.PingAsync(SelectedHost, TcpNotifyPort, 1200).ConfigureAwait(false);
+            if (cookSw.ElapsedMilliseconds < 400)
             {
-                DaemonBadge = ping.Online ? $"Live v{ping.Version}" : "Offline";
+                await Task.Delay((int)(400 - cookSw.ElapsedMilliseconds)).ConfigureAwait(false);
+            }
+            PostUi(() =>
+            {
                 if (ping.Online)
                 {
+                    _activeDaemonVersion = string.IsNullOrWhiteSpace(ping.Version) ? "?" : ping.Version;
+                    DaemonState = DesktopDaemonState.Active;
+                    ApplyStateBrushes(DaemonState);
+                    DaemonBadge = Loc.Format("BadgeElfActive", ping.Version);
+                    ConnectionBadge = Loc.Format("StatusConnectedElf", ping.Version);
+                    ActiveElfHeadline = $"ps5_toastd.elf is ACTIVE (v{ping.Version})";
+                    ActiveElfSubline = $"Connected to {SelectedHost}:{TcpNotifyPort} · {ping.LatencyMs} ms";
+                    ToasterState = DesktopToasterState.Popped;
+                    ToasterPopNonce++;
+                    ToasterStatusChip = Loc["ToasterPopped"];
+                    PreviewFidelityBadge = ping.SupportsInteractive
+                        ? $"Daemon :{TcpNotifyPort} · Native + Interactive"
+                        : $"Daemon :{TcpNotifyPort} · Native Icons";
+                    IsPreviewFallbackWarning = false;
                     ApplyTelemetry(
                         ping.FwVersion, ping.Pid, ping.RestMode, ping.Resumes,
                         ping.KstuffLoaded, ping.KstuffResumeGate, ping.ShadowMountLoaded,
                         ping.Companions, ping.Conflicts);
+                    StatusBannerText = $"ps5_toastd v{ping.Version} online ({ping.LatencyMs} ms, FW {DaemonFirmwareText}, interactive={ping.SupportsInteractive})";
+                    Log($"PING OK {SelectedHost}:{TcpNotifyPort} -> v{ping.Version} ({ping.LatencyMs} ms)");
                 }
-                StatusBannerText = ping.Online
-                    ? $"ps5_toastd v{ping.Version} online ({ping.LatencyMs} ms, FW {DaemonFirmwareText}, interactive={ping.SupportsInteractive})"
-                    : $"No ps5_toastd reply on {SelectedHost}:{TcpNotifyPort} ({ping.RawMessage})";
+                else
+                {
+                    string diag = string.IsNullOrWhiteSpace(ping.Diagnostic) ? ping.RawMessage : ping.Diagnostic;
+                    HasDaemonTelemetry = false;
+                    HasDaemonConflicts = false;
+                    DaemonState = ping.TcpConnected ? DesktopDaemonState.GenericListener : DesktopDaemonState.Offline;
+                    ApplyStateBrushes(DaemonState);
+                    DaemonBadge = ping.TcpConnected ? "No ELF · Generic" : Loc["BadgeOffline"];
+                    ConnectionBadge = ping.TcpConnected ? Loc.Format("StatusConnectedNotify", TcpNotifyPort) : Loc["StatusOffline"];
+                    ActiveElfHeadline = ping.TcpConnected
+                        ? $"TCP :{TcpNotifyPort} open — not ps5_toastd.elf"
+                        : "ps5_toastd.elf not responding";
+                    ActiveElfSubline = $"Ping {SelectedHost}:{TcpNotifyPort} failed ({ping.LatencyMs} ms): {diag}";
+                    ToasterState = DesktopToasterState.Burnt;
+                    ToasterStatusChip = Loc["ToasterBurnt"];
+                    PreviewFidelityBadge = ping.TcpConnected ? "Generic Listener (No ELF)" : "Offline (Unverified)";
+                    IsPreviewFallbackWarning = true;
+                    StatusBannerText = $"No ps5_toastd reply on {SelectedHost}:{TcpNotifyPort} ({diag})";
+                    Log($"PING FAIL {SelectedHost}:{TcpNotifyPort} ({ping.LatencyMs} ms, tcp={ping.TcpConnected}): {diag}");
+                }
+            });
+        }
+        catch (Exception ex)
+        {
+            PostUi(() =>
+            {
+                ToasterState = DesktopToasterState.Burnt;
+                ToasterStatusChip = Loc["ToasterBurnt"];
+                StatusBannerText = ex.Message;
+                Log($"PING EXCEPTION {ex.Message}");
             });
         }
         finally
         {
-            Dispatcher.UIThread.Post(() => IsBusy = false);
+            PostUi(() => { IsBusy = false; BusyStatusText = string.Empty; });
         }
     }
 
@@ -1302,16 +1954,36 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
     public async Task StopDaemonAsync()
     {
         if (IsBusy) return;
-        IsBusy = true;
+        PostUi(() =>
+        {
+            IsBusy = true;
+            BusyStatusText = $"Stopping daemon on {SelectedHost}:{TcpNotifyPort}...";
+            ToasterState = DesktopToasterState.Cooking;
+            ToasterStatusChip = Loc["ToasterCooking"];
+        });
         try
         {
             ToastResult res = await Ps5ToastDaemonClient.StopDaemonAsync(SelectedHost, TcpNotifyPort).ConfigureAwait(false);
-            Dispatcher.UIThread.Post(() => StatusBannerText = res.Ok ? "ps5_toastd stopped cleanly." : res.Err);
+            PostUi(() =>
+            {
+                ToasterState = res.Ok ? DesktopToasterState.Sleeping : DesktopToasterState.Burnt;
+                ToasterStatusChip = res.Ok ? Loc["ToasterSleeping"] : Loc["ToasterBurnt"];
+                StatusBannerText = res.Ok ? "ps5_toastd stopped cleanly." : res.Err;
+            });
             await ProbeAsync().ConfigureAwait(false);
+        }
+        catch (Exception ex)
+        {
+            PostUi(() =>
+            {
+                ToasterState = DesktopToasterState.Burnt;
+                ToasterStatusChip = Loc["ToasterBurnt"];
+                StatusBannerText = ex.Message;
+            });
         }
         finally
         {
-            Dispatcher.UIThread.Post(() => IsBusy = false);
+            PostUi(() => { IsBusy = false; BusyStatusText = string.Empty; });
         }
     }
 
@@ -1475,7 +2147,7 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
         {
             var card = new DesktopPresetCardVm(p, Settings.FavoriteKeys.Contains(p.UniqueKey))
             {
-                HotkeyLabel = idx < 8 ? $"F{idx + 1}" : string.Empty
+                HotkeyLabel = ShowKeyboardHints && idx < 8 ? $"F{idx + 1}" : string.Empty
             };
             VisiblePresets.Add(card);
             idx++;
@@ -1542,12 +2214,19 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
             BatteryState = batteryState
         }, ct).ConfigureAwait(false);
 
-        Dispatcher.UIThread.Post(() =>
+        PostUi(() =>
         {
             StatusBannerText = res.Ok
                 ? $"Sent via {res.TransportUsed} ({res.LatencyMs} ms){(string.IsNullOrEmpty(res.IconWarning) ? "" : " · " + res.IconWarning)}"
                 : $"Failed ({res.TransportUsed}): {res.Err}";
             Log(res.Ok ? $"SEND OK [{res.TransportUsed}] {res.LatencyMs}ms — {title}" : $"SEND FAIL [{res.TransportUsed}] — {res.Err}");
+
+            if (res.Ok &&
+                (res.TransportUsed.StartsWith("Daemon:", StringComparison.OrdinalIgnoreCase) && !HasDaemonTelemetry ||
+                 res.TransportUsed.StartsWith("ELF:", StringComparison.OrdinalIgnoreCase) && ConnectionBadge == "Offline"))
+            {
+                _ = ProbeAsync();
+            }
 
             History.Insert(0, new SendHistoryEntry
             {
@@ -1585,8 +2264,16 @@ public sealed partial class DesktopMainViewModel : ObservableObject, IDisposable
 
     private void Log(string msg)
     {
-        _logLines.Add($"[{DateTime.Now:HH:mm:ss}] {msg}");
-        while (_logLines.Count > 200) _logLines.RemoveAt(0);
-        LogText = string.Join(Environment.NewLine, _logLines);
+        string line = $"[{DateTime.Now:HH:mm:ss}] {msg}";
+        PostUi(() =>
+        {
+            lock (_logLock)
+            {
+                _logLines.Add(line);
+                while (_logLines.Count > 200) _logLines.RemoveAt(0);
+                LogCount = _logLines.Count;
+                LogText = string.Join(Environment.NewLine, _logLines);
+            }
+        });
     }
 }
